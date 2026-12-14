@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>選股策略研究｜台股盤後雷達</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <h1>選股策略研究</h1>
+  <p class="muted"><a href="index.html" style="color:var(--accent)">← 回台股盤後雷達</a></p>
+  <p id="meta" class="muted">載入中…</p>
+</div></header>
+<main class="wrap">
+  <section class="card" style="margin:16px 0">
+    <h2 style="margin-top:0">研究問題</h2>
+    <p>是否存在一種可重複執行的方法，讓「一週（5 個交易日）投報率超過 20%」成為常態，而不是偶然？</p>
+    <h3>初步結論（2026-12-14）</h3>
+    <ul>
+      <li><b>穩定每週 +20% 不存在於這批資料中。</b>每週 +20% 複利一年約是 12,000 倍，任何真實策略都不可能長期維持；能做到單週 +20% 的方法，本質是高度集中押注，伴隨單週 -20% 至 -40% 的尾部風險。</li>
+      <li>在 37 個回測週中，單檔集中（Top 1）確實出現過單週 &gt;20%（短動能 5 次、20 日動能 8 次），但平均週報酬只有 +1.5%～+3.6%，最大回撤達 -39%～-73%。</li>
+      <li>分散到 Top 5～10 後，平均週報酬降到約 +0.4%～+2.3%，單週 &gt;20% 幾乎消失，但回撤也明顯收斂。</li>
+      <li>「法人買超強度」「量比」單獨使用表現最差；「接近 60 日高點突破」與「均線多頭排列」相對穩健。</li>
+    </ul>
+    <p class="muted">接下來一週的研究方向：加入大盤狀態濾網（指數在 MA60 上下）、停損與部位控制、參數穩健性與樣本外驗證，目標是找出「期望值為正、回撤可控」的方法，而不是承諾每週 +20%。</p>
+  </section>
+
+  <section>
+    <h2>回測方法</h2>
+    <ul class="muted" style="font-size:15px;line-height:1.7">
+      <li>股票池：上市櫃普通股與 ETF，歷史 ≥120 日、收盤 ≥10 元、20 日均成交金額 ≥5,000 萬（平均每週約 800 檔候選）。</li>
+      <li>訊號在第 t 日收盤計算，t+1 日開盤買進，t+6 日開盤賣出（持有 5 個交易日），避免用到未來資料。</li>
+      <li>每 5 個交易日換股一次，Top N 等權重；已扣除來回交易成本 0.585%（手續費＋證交稅估計）。</li>
+      <li>原始價格未還原權息；樣本僅 37 週且涵蓋特定盤勢，結果可能過度配適，不代表未來績效。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>策略回測結果</h2>
+    <div class="toolbar">
+      <select id="topn">
+        <option value="1">Top 1（單檔集中）</option>
+        <option value="3">Top 3</option>
+        <option value="5" selected>Top 5</option>
+        <option value="10">Top 10</option>
+      </select>
+    </div>
+    <div class="tablewrap"><table id="results"></table></div>
+    <p class="muted" id="benchmark"></p>
+  </section>
+
+  <section>
+    <h2>目前訊號候選清單（研究觀察，非買賣建議）</h2>
+    <div id="candidates"></div>
+  </section>
+
+  <footer class="muted">
+    本頁為量化研究紀錄，不構成投資建議、買賣推薦或獲利保證。回測績效不代表未來績效；集中押注可能造成重大虧損，請自行評估風險。
+  </footer>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let data=null;
+function render(){
+  const topn=+$("#topn").value;
+  const rows=data.results.filter(r=>r.topN===topn)
+    .sort((a,b)=>b.avgWeekly-a.avgWeekly);
+  $("#results").innerHTML="<thead><tr><th>策略</th><th>平均週%</th><th>中位週%</th><th>勝率%</th><th>&gt;20%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rows.map(r=>`<tr><td>${r.strategy}</td><td>${r.avgWeekly}</td><td>${r.medianWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver20}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+}
+fetch("data/public/research.json").then(r=>r.json()).then(d=>{
+  data=d;
+  $("#meta").textContent=`回測期間 ${d.period[0]} ～ ${d.period[1]}｜${d.weeks} 個換股週｜資料至 ${d.latestDate}`;
+  $("#benchmark").textContent=`對照組（全候選股等權重）：平均週 ${d.benchmark.avgWeekly}%，中位週 ${d.benchmark.medianWeekly}%。`;
+  $("#candidates").innerHTML=Object.entries(d.candidates).map(([name,list])=>`
+    <div class="eventgroup"><h3>${name}</h3><div class="chips">
+    ${list.map(s=>`<span class="chip">${s.code} ${s.name}｜收盤 ${s.close}｜5日 ${s.ret5}%｜20日 ${s.ret20}%</span>`).join("")}
+    </div></div>`).join("");
+  $("#topn").addEventListener("change",render);
+  render();
+});
+</script>
+</body>
+</html>
