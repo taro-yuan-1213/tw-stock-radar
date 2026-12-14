@@ -1,0 +1,40 @@
+:root{--bg:#0f1420;--card:#1a2233;--text:#e8edf5;--muted:#93a1b5;--accent:#f2b04e;--up:#e5484d;--down:#30a46c;--border:#2a3550}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header{padding:28px 0 8px}
+h1{margin:0;font-size:30px}
+.muted{color:var(--muted);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
+.card .label{color:var(--muted);font-size:13px}
+.card .value{font-size:24px;font-weight:700;margin-top:4px}
+.up{color:var(--up)}.down{color:var(--down)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 12px}
+.tabs button{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:8px 16px;cursor:pointer;font-size:15px}
+.tabs button.active{background:var(--accent);color:#1a1405;border-color:var(--accent);font-weight:700}
+.tab{display:none}.tab.active{display:block}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+input,select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:15px}
+input[type=search]{flex:1;min-width:220px}
+.tablewrap{overflow-x:auto;background:var(--card);border:1px solid var(--border);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600}
+td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#222c42}
+.star{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:0}
+.star.on{color:var(--accent)}
+.conditions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.conditions label{background:var(--card);border:1px solid var(--border);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:14px}
+.conditions input{accent-color:var(--accent)}
+.detail{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin:20px 0}
+.detail .close{float:right;background:none;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 12px;cursor:pointer}
+canvas{width:100%;height:auto;background:#121a2a;border-radius:8px}
+.eventgroup{margin:18px 0}
+.eventgroup h3{margin:0 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:7px 11px;font-size:14px;cursor:pointer}
+footer{padding:28px 0 40px}
+@media(max-width:640px){h1{font-size:24px}.card .value{font-size:20px}}

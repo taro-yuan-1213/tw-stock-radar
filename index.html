@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台股盤後雷達</title>
+<meta name="description" content="上市櫃盤後資料整理與篩選工具：市場總覽、自選股、條件篩選、事件雷達。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>台股盤後雷達</h1>
+    <p id="meta" class="muted">載入中…</p>
+  </div>
+</header>
+<main class="wrap">
+  <section class="cards" id="marketCards"></section>
+
+  <nav class="tabs" role="tablist">
+    <button data-tab="rank" class="active">成交排行</button>
+    <button data-tab="screen">條件篩選</button>
+    <button data-tab="watch">自選股</button>
+    <button data-tab="events">事件雷達</button>
+  </nav>
+
+  <section id="tab-rank" class="tab active">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="搜尋代號或名稱，例如 2330、台積電">
+      <select id="rankSort">
+        <option value="value">成交金額</option>
+        <option value="changePct">漲跌幅</option>
+        <option value="total">三大法人買賣超</option>
+        <option value="volRatio">量比</option>
+        <option value="yield">殖利率</option>
+      </select>
+    </div>
+    <div class="tablewrap"><table id="rankTable"></table></div>
+  </section>
+
+  <section id="tab-screen" class="tab">
+    <div class="conditions" id="conditions"></div>
+    <p class="muted" id="screenCount"></p>
+    <div class="tablewrap"><table id="screenTable"></table></div>
+  </section>
+
+  <section id="tab-watch" class="tab">
+    <p class="muted">自選股只存在你的瀏覽器，不需登入。點星號加入或移除。</p>
+    <div class="tablewrap"><table id="watchTable"></table></div>
+  </section>
+
+  <section id="tab-events" class="tab">
+    <div id="events"></div>
+  </section>
+
+  <section id="detail" class="detail" hidden>
+    <button id="detailClose" class="close">✕ 關閉</button>
+    <h2 id="detailTitle"></h2>
+    <div id="detailStats" class="cards"></div>
+    <canvas id="chart" width="960" height="360"></canvas>
+    <p class="muted">原始價格（未還原權息），含 MA20 / MA60 與成交量。資料來源：TWSE / TPEx 官方盤後報表。</p>
+  </section>
+
+  <footer class="muted">
+    本站為公開盤後資料整理工具，不提供即時報價、買賣建議或目標價。投資決策請自行判斷並承擔風險。
+  </footer>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,645 @@
+[
+  {
+    "name": "twse_stock_day_all",
+    "url": "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 324080,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 1399,
+    "fields": [
+      "Date",
+      "Code",
+      "Name",
+      "TradeVolume",
+      "TradeValue",
+      "OpeningPrice",
+      "HighestPrice",
+      "LowestPrice",
+      "ClosingPrice",
+      "Change",
+      "Transaction"
+    ],
+    "dateField": "Date",
+    "dateValues": [
+      [
+        "1151211",
+        1399
+      ]
+    ],
+    "codeField": "Code",
+    "samples": [
+      {
+        "code": "2317",
+        "name": "鴻海"
+      },
+      {
+        "code": "2330",
+        "name": "台積電"
+      },
+      {
+        "code": "2454",
+        "name": "聯發科"
+      }
+    ],
+    "uniqueCodes": 1399,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "twse_bwibbu_all",
+    "url": "https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 116825,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 1085,
+    "fields": [
+      "Date",
+      "Code",
+      "Name",
+      "PEratio",
+      "DividendYield",
+      "PBratio"
+    ],
+    "dateField": "Date",
+    "dateValues": [
+      [
+        "1151211",
+        1085
+      ]
+    ],
+    "codeField": "Code",
+    "samples": [
+      {
+        "code": "2317",
+        "name": "鴻海"
+      },
+      {
+        "code": "2330",
+        "name": "台積電"
+      },
+      {
+        "code": "2454",
+        "name": "聯發科"
+      }
+    ],
+    "uniqueCodes": 1085,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "twse_mi_margn",
+    "url": "https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 474575,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 1320,
+    "fields": [
+      "股票代號",
+      "股票名稱",
+      "融資買進",
+      "融資賣出",
+      "融資現金償還",
+      "融資前日餘額",
+      "融資今日餘額",
+      "融資限額",
+      "融券買進",
+      "融券賣出",
+      "融券現券償還",
+      "融券前日餘額",
+      "融券今日餘額",
+      "融券限額",
+      "資券互抵",
+      "註記"
+    ],
+    "codeField": "股票代號",
+    "samples": [
+      {
+        "code": "2317",
+        "name": "鴻海"
+      },
+      {
+        "code": "2330",
+        "name": "台積電"
+      },
+      {
+        "code": "2454",
+        "name": "聯發科"
+      }
+    ],
+    "uniqueCodes": 1320,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "twse_mi_index",
+    "url": "https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 46470,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 266,
+    "fields": [
+      "日期",
+      "指數",
+      "收盤指數",
+      "漲跌",
+      "漲跌點數",
+      "漲跌百分比",
+      "特殊處理註記"
+    ],
+    "dateField": "日期",
+    "dateValues": [
+      [
+        "1151211",
+        266
+      ]
+    ]
+  },
+  {
+    "name": "twse_monthly_revenue",
+    "url": "https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 603935,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 1077,
+    "fields": [
+      "出表日期",
+      "資料年月",
+      "公司代號",
+      "公司名稱",
+      "產業別",
+      "營業收入-當月營收",
+      "營業收入-上月營收",
+      "營業收入-去年當月營收",
+      "營業收入-上月比較增減(%)",
+      "營業收入-去年同月增減(%)",
+      "累計營業收入-當月累計營收",
+      "累計營業收入-去年累計營收",
+      "累計營業收入-前期比較增減(%)",
+      "備註"
+    ],
+    "dateField": "出表日期",
+    "dateValues": [
+      [
+        "1151212",
+        1077
+      ]
+    ],
+    "codeField": "公司代號",
+    "samples": [
+      {
+        "code": "2317",
+        "name": "鴻海"
+      },
+      {
+        "code": "2330",
+        "name": "台積電"
+      },
+      {
+        "code": "2454",
+        "name": "聯發科"
+      }
+    ],
+    "uniqueCodes": 1077,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "twse_company_profile",
+    "url": "https://openapi.twse.com.tw/v1/opendata/t187ap03_L",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 1331153,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 1098,
+    "fields": [
+      "出表日期",
+      "公司代號",
+      "公司名稱",
+      "公司簡稱",
+      "外國企業註冊地國",
+      "產業別",
+      "住址",
+      "營利事業統一編號",
+      "董事長",
+      "總經理",
+      "發言人",
+      "發言人職稱",
+      "代理發言人",
+      "總機電話",
+      "成立日期",
+      "上市日期",
+      "普通股每股面額",
+      "實收資本額",
+      "私募股數",
+      "特別股",
+      "編制財務報表類型",
+      "股票過戶機構",
+      "過戶電話",
+      "過戶地址",
+      "簽證會計師事務所",
+      "簽證會計師1",
+      "簽證會計師2",
+      "英文簡稱",
+      "英文通訊地址",
+      "傳真機號碼",
+      "電子郵件信箱",
+      "網址",
+      "已發行普通股數或TDR原股發行股數"
+    ],
+    "dateField": "出表日期",
+    "dateValues": [
+      [
+        "1151212",
+        1098
+      ]
+    ],
+    "codeField": "公司代號",
+    "samples": [
+      {
+        "code": "2317",
+        "name": "鴻海精密工業股份有限公司"
+      },
+      {
+        "code": "2330",
+        "name": "台灣積體電路製造股份有限公司"
+      },
+      {
+        "code": "2454",
+        "name": "聯發科技股份有限公司"
+      }
+    ],
+    "uniqueCodes": 1098,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "tpex_daily_close",
+    "url": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 5330390,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 13746,
+    "fields": [
+      "Date",
+      "SecuritiesCompanyCode",
+      "CompanyName",
+      "Close",
+      "Change",
+      "Open",
+      "High",
+      "Low",
+      "Average",
+      "TradingShares",
+      "TransactionAmount",
+      "TransactionNumber",
+      "LatestBidPrice",
+      "LatesAskPrice",
+      "Capitals",
+      "NextReferencePrice",
+      "NextLimitUp",
+      "NextLimitDown"
+    ],
+    "dateField": "Date",
+    "dateValues": [
+      [
+        "1151211",
+        13746
+      ]
+    ],
+    "codeField": "SecuritiesCompanyCode",
+    "samples": [
+      {
+        "code": "5347",
+        "name": "世界"
+      },
+      {
+        "code": "6488",
+        "name": "環球晶"
+      },
+      {
+        "code": "8069",
+        "name": "元太"
+      }
+    ],
+    "uniqueCodes": 13746,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "tpex_peratio",
+    "url": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 158024,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 897,
+    "fields": [
+      "Date",
+      "SecuritiesCompanyCode",
+      "CompanyName",
+      "PriceEarningRatio",
+      "DividendPerShare",
+      "YieldRatio",
+      "PriceBookRatio"
+    ],
+    "dateField": "Date",
+    "dateValues": [
+      [
+        "1151211",
+        897
+      ]
+    ],
+    "codeField": "SecuritiesCompanyCode",
+    "samples": [
+      {
+        "code": "5347",
+        "name": "世界"
+      },
+      {
+        "code": "6488",
+        "name": "環球晶"
+      },
+      {
+        "code": "8069",
+        "name": "元太"
+      }
+    ],
+    "uniqueCodes": 897,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "tpex_margin_balance",
+    "url": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 554382,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 926,
+    "fields": [
+      "Date",
+      "SecuritiesCompanyCode",
+      "CompanyName",
+      "MarginPurchaseBalancePreviousDay",
+      "MarginPurchase",
+      "MarginSales",
+      "CashRedemption",
+      "MarginPurchaseBalance",
+      "MarginPurchaseBalanceBelongSecuritiesFinanceEnterprise",
+      "MarginPurchaseUtilizationRate",
+      "MarginPurchaseQuota",
+      "ShortSaleBalancePreviousDay",
+      "ShortSale",
+      "ShortConvering",
+      "StockRedemption",
+      "ShortSaleBalance",
+      "ShortSaleBalanceBelongSecuritiesFinanceEnterprise",
+      "ShortSaleUtilizationRate",
+      "ShortSaleQuota",
+      "Offsetting",
+      "Note"
+    ],
+    "dateField": "Date",
+    "dateValues": [
+      [
+        "1151211",
+        926
+      ]
+    ],
+    "codeField": "SecuritiesCompanyCode",
+    "samples": [
+      {
+        "code": "5347",
+        "name": "世界"
+      },
+      {
+        "code": "6488",
+        "name": "環球晶"
+      },
+      {
+        "code": "8069",
+        "name": "元太"
+      }
+    ],
+    "uniqueCodes": 926,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "tpex_3insti_daily",
+    "url": "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading",
+    "status": 525,
+    "contentType": "application/json",
+    "bytes": 1236,
+    "parse": "json",
+    "topLevel": "dict",
+    "topLevelKeys": [
+      "type",
+      "title",
+      "status",
+      "detail",
+      "instance",
+      "error_code",
+      "error_name",
+      "error_category",
+      "ray_id",
+      "timestamp",
+      "zone",
+      "cloudflare_error",
+      "retryable",
+      "owner_action_required",
+      "what_you_should_do",
+      "footer"
+    ],
+    "title": "Error 525: SSL handshake failed"
+  },
+  {
+    "name": "tpex_monthly_revenue",
+    "url": "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 502811,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 900,
+    "fields": [
+      "出表日期",
+      "資料年月",
+      "公司代號",
+      "公司名稱",
+      "產業別",
+      "營業收入-當月營收",
+      "營業收入-上月營收",
+      "營業收入-去年當月營收",
+      "營業收入-上月比較增減(%)",
+      "營業收入-去年同月增減(%)",
+      "累計營業收入-當月累計營收",
+      "累計營業收入-去年累計營收",
+      "累計營業收入-前期比較增減(%)",
+      "備註"
+    ],
+    "dateField": "出表日期",
+    "dateValues": [
+      [
+        "1151213",
+        900
+      ]
+    ],
+    "codeField": "公司代號",
+    "samples": [
+      {
+        "code": "5347",
+        "name": "世界"
+      },
+      {
+        "code": "6488",
+        "name": "環球晶"
+      },
+      {
+        "code": "8069",
+        "name": "元太"
+      }
+    ],
+    "uniqueCodes": 900,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "tpex_company_profile",
+    "url": "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 1083083,
+    "parse": "json",
+    "topLevel": "list",
+    "rows": 900,
+    "fields": [
+      "Date",
+      "SecuritiesCompanyCode",
+      "CompanyName",
+      "CompanyAbbreviation",
+      "Registration",
+      "SecuritiesIndustryCode",
+      "Address",
+      "UnifiedBusinessNo.",
+      "Chairman",
+      "GeneralManager",
+      "Spokesman",
+      "TitleOfSpokesman",
+      "DeputySpokesperson",
+      "Telephone",
+      "DateOfIncorporation",
+      "DateOfListing",
+      "ParValueOfCommonStock",
+      "Paidin.Capital.NTDollars",
+      "PrivateStock.shares",
+      "PreferredStock.shares",
+      "PreparationOfFinancialReportType",
+      "StockTransferAgent",
+      "StockTransferAgentTelephone",
+      "StockTransferAgentAddress",
+      "AccountingFirm",
+      "CPA.CharteredPublicAccountant.First",
+      "CPA.CharteredPublicAccountant.Second",
+      "Symbol",
+      "Fax",
+      "EmailAddress",
+      "WebAddress",
+      "IssueShares"
+    ],
+    "dateField": "Date",
+    "dateValues": [
+      [
+        "1151213",
+        900
+      ]
+    ],
+    "codeField": "SecuritiesCompanyCode",
+    "samples": [
+      {
+        "code": "5347",
+        "name": "世界先進積體電路股份有限公司"
+      },
+      {
+        "code": "6488",
+        "name": "環球晶圓股份有限公司"
+      },
+      {
+        "code": "8069",
+        "name": "元太科技工業股份有限公司"
+      }
+    ],
+    "uniqueCodes": 900,
+    "duplicateCodes": 0
+  },
+  {
+    "name": "twse_t86_20261211",
+    "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20261211&selectType=ALLBUT0999&response=json",
+    "status": 200,
+    "contentType": "application/json",
+    "bytes": 205363,
+    "parse": "json",
+    "topLevel": "dict",
+    "topLevelKeys": [
+      "stat",
+      "date",
+      "title",
+      "hints",
+      "fields",
+      "data",
+      "selectType",
+      "notes",
+      "total"
+    ],
+    "rowsKey": "data",
+    "stat": "OK",
+    "title": "115年12月11日 三大法人買賣超日報",
+    "reportDate": "20261211",
+    "fields": [
+      "證券代號",
+      "證券名稱",
+      "外陸資買進股數(不含外資自營商)",
+      "外陸資賣出股數(不含外資自營商)",
+      "外陸資買賣超股數(不含外資自營商)",
+      "外資自營商買進股數",
+      "外資自營商賣出股數",
+      "外資自營商買賣超股數",
+      "投信買進股數",
+      "投信賣出股數",
+      "投信買賣超股數",
+      "自營商買賣超股數",
+      "自營商買進股數(自行買賣)",
+      "自營商賣出股數(自行買賣)",
+      "自營商買賣超股數(自行買賣)",
+      "自營商買進股數(避險)",
+      "自營商賣出股數(避險)",
+      "自營商買賣超股數(避險)",
+      "三大法人買賣超股數"
+    ],
+    "rows": 1361,
+    "rowWidth": 19,
+    "samples": [
+      [
+        "2317",
+        "鴻海            ",
+        "17,913,263"
+      ],
+      [
+        "2454",
+        "聯發科          ",
+        "2,330,596"
+      ],
+      [
+        "2330",
+        "台積電          ",
+        "16,138,764"
+      ]
+    ]
+  }
+]
