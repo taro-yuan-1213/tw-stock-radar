@@ -24,6 +24,20 @@
       <li>「法人買超強度」「量比」單獨使用表現最差；「接近 60 日高點突破」與「均線多頭排列」相對穩健。</li>
     </ul>
     <p class="muted">接下來一週的研究方向：加入大盤狀態濾網（指數在 MA60 上下）、停損與部位控制、參數穩健性與樣本外驗證，目標是找出「期望值為正、回撤可控、提高單週 +10% 以上機率」的方法；即使每週 +10%，複利一年也約 142 倍，同樣不可能穩定達成，只能當作努力方向而非承諾。</p>
+    <h3>迭代 1：大盤狀態濾網（2026-12-15）</h3>
+    <ul>
+      <li><b>指數在 MA60 之上或之下，結果差異很大。</b>37 個換股週中 27 週指數在 MA60 之上、10 週在之下；對照組（全候選等權重）平均週報酬分別為 +0.22% 與 -2.21%，勝率 59% 與 30%。動能類策略在指數跌破 MA60 時最慘：短動能 Top 5 平均週 -4.91%（勝率 30%、10 週累積 -41.4%），在 MA60 之上則是 +2.78%。</li>
+      <li><b>濾網（指數在 MA60 之下時空手）明顯改善回撤，但不是免費午餐。</b>短動能 Top 5：累積報酬 13.5% → 93.6%、最大回撤 -38.8% → -12.5%，單週 &gt;10% 的週數維持 4 週；突破 Top 5 與均線多頭 Top 5 也都改善。代價是約四分之一的時間空手，且濾網會錯過跌深反彈的第一週——本樣本中空手週的機會成本剛好很低，這點很可能被樣本美化。</li>
+      <li><b>漲跌家數（單日上漲家數占比）與「站上自身 MA60 的股票占比」鑑別力很弱</b>，以 50% 切分後對照組平均週報酬幾乎無差異（-0.07% vs -0.66%、-0.43% vs -0.44%），暫不採用，避免疊加參數過度配適。</li>
+      <li><b>樣本限制要講清楚：</b>指數在 MA60 之下的 10 週集中在兩段下跌（2026 年 7～8 月、10～11 月），不是 10 個獨立事件；濾網參數（MA60）也是看過資料後選的，屬於樣本內評估。後續迭代會做參數穩健性（MA20/MA60/MA120）與分段驗證。</li>
+      <li id="regime-now"><b>目前狀態：</b>載入中…</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>大盤濾網比較（指數跌破 MA60 時空手／半倉）</h2>
+    <p class="muted" style="font-size:15px">平均週% 以全部 37 週計算（空手週計 0%）。與下方策略表共用同一個 Top N 切換。</p>
+    <div class="tablewrap"><table id="regime"></table></div>
   </section>
 
   <section>
@@ -66,12 +80,22 @@ function render(){
   const topn=+$("#topn").value;
   const rows=data.results.filter(r=>r.topN===topn)
     .sort((a,b)=>b.avgWeekly-a.avgWeekly);
-  $("#results").innerHTML="<thead><tr><th>策略</th><th>平均週%</th><th>中位週%</th><th>勝率%</th><th>&gt;20%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
-    rows.map(r=>`<tr><td>${r.strategy}</td><td>${r.avgWeekly}</td><td>${r.medianWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver20}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+  $("#results").innerHTML="<thead><tr><th>策略</th><th>平均週%</th><th>中位週%</th><th>勝率%</th><th>&gt;10%週數</th><th>&gt;20%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rows.map(r=>`<tr><td>${r.strategy}</td><td>${r.avgWeekly}</td><td>${r.medianWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.weeksOver20}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+  const modes=[["all","全程持有"],["cashWhenOff","跌破MA60空手"],["halfWhenOff","跌破MA60半倉"]];
+  const cell=(name,mode)=>{
+    const r=data.regime.filtered.find(x=>x.strategy===name&&x.topN===topn&&x.mode===mode);
+    return r?`平均 ${r.avgWeekly}%｜&gt;10% ${r.weeksOver10}週｜最差 ${r.worstWeek}%｜累積 ${r.cumulative}%｜回撤 ${r.maxDrawdown}%`:"—";
+  };
+  $("#regime").innerHTML="<thead><tr><th>策略</th>"+modes.map(m=>`<th>${m[1]}</th>`).join("")+"</tr></thead><tbody>"+
+    rows.map(r=>`<tr><td>${r.strategy}</td>`+modes.map(m=>`<td>${cell(r.strategy,m[0])}</td>`).join("")+"</tr>").join("")+"</tbody>";
 }
 fetch("data/public/research.json").then(r=>r.json()).then(d=>{
   data=d;
   $("#meta").textContent=`回測期間 ${d.period[0]} ～ ${d.period[1]}｜${d.weeks} 個換股週｜資料至 ${d.latestDate}`;
+  const c=d.regime.current;
+  const rel=v=>(v>=0?"高於":"低於")+Math.abs(v)+"%";
+  $("#regime-now").innerHTML=`<b>目前狀態（${c.date}）：</b>加權指數 ${c.taiex}，${rel(c.vsMa60)} MA60、${rel(c.vsMa20)} MA20，${c.advancersPct}% 股票上漲、${c.aboveMa60Pct}% 站上自身 MA60。依本迭代的濾網規則，這是${c.on?"「可持有部位」":"「空手／極低部位」"}的環境；下方候選清單僅供紙上追蹤觀察，不是進場訊號。`;
   $("#benchmark").textContent=`對照組（全候選股等權重）：平均週 ${d.benchmark.avgWeekly}%，中位週 ${d.benchmark.medianWeekly}%。`;
   $("#candidates").innerHTML=Object.entries(d.candidates).map(([name,list])=>`
     <div class="eventgroup"><h3>${name}</h3><div class="chips">
