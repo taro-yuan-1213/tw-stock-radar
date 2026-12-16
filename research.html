@@ -32,6 +32,43 @@
       <li><b>樣本限制要講清楚：</b>指數在 MA60 之下的 10 週集中在兩段下跌（2026 年 7～8 月、10～11 月），不是 10 個獨立事件；濾網參數（MA60）也是看過資料後選的，屬於樣本內評估。後續迭代會做參數穩健性（MA20/MA60/MA120）與分段驗證。</li>
       <li id="regime-now"><b>目前狀態：</b>載入中…</li>
     </ul>
+    <h3>迭代 2：停損／停利與持有天數（2026-12-16）</h3>
+    <ul>
+      <li><b>分散組合（Top 5）加停損，期望值掉得比回撤改善多。</b>停損 -8% 把最差週從 -16%～-22% 收斂到約 -9%，但平均週報酬同步腰斬（均線多頭 +2.26% → +1.10%、短動能 +1.32% → +0.76%、動能 ret20 +1.77% → +1.07%）；停損 -5% 更慘，均線多頭平均週報酬直接歸零。動能股波動大、常先跌後漲，緊停損等於系統性砍掉贏家。「停損 -5%＋停利 +10%」這種看似紀律的組合，四個策略有三個期望值轉負。</li>
+      <li><b>大盤濾網已經做完停損想做的事，兩者疊加是過度防守。</b>指數跌破 MA60 空手時再加停損 -8%，短動能 Top 5 平均週報酬 +1.97% → +1.18%，最大回撤反而從 -12.5% 變 -14.5%。目前證據支持「用濾網控制大環境風險」，而不是靠個股停損。</li>
+      <li><b>停利單獨用略有幫助，但治不了回撤。</b>停利 +15%～+20% 讓短動能、動能 ret20 的平均週報酬與勝率小幅上升（先落袋、避開週末反轉，跳空高開還能賣在停利價之上）；停利 +10% 則封頂上漲、&gt;10% 的週數明顯減少。最差週與最大回撤幾乎不變。停利價位的「最佳值」很可能是樣本噪音，不宜精細調參。</li>
+      <li><b>單檔集中（Top 1）是唯一停損明顯划算的情況，但仍是賭博。</b>短動能 Top 1 加停損 -8%：平均週報酬維持 +3.85%，最差週 -32.5% → -9.7%，最大回撤 -38.8% → -23.6%。但這是 38 週、單一股票的樣本，停損成交假設（跌停鎖死時賣不掉）還偏樂觀，不能當成可複製的紀律。</li>
+      <li><b>持有天數：3 日太短、10 日沒有比較好。</b>Top 5 持有 3 日的平均報酬普遍低於 5 日（動能 ret20 +0.78% vs +1.77%、均線多頭 +0.67% vs +2.26%），訊號需要時間發酵；持有 10 日的每期平均較高（動能 ret20 +3.78%），但換算每週約 +1.9%，與 5 日相近，最差一期卻擴大到 -25%～-33%，且期別重疊、已不是「一週」策略。突破策略持有越久越差。</li>
+      <li><b>紙上追蹤（12-14 訊號、12-15 開盤進場、至 12-16 收盤）：</b>短動能 Top 5 平均 +0.69%、突破 Top 5 +0.02%、均線多頭 Top 5 -2.28%（已扣成本）。指數仍低於 MA60 約 15%，依濾網規則屬空手環境，這批僅為觀察樣本。</li>
+    </ul>
+    <p class="muted">方法註記：停損／停利以掛單模擬，逐日用最低／最高價檢查是否觸發，跳空穿越以當日開盤價成交、同日雙觸發先算停損；假設觸發價可成交，跌停鎖死日實際會更差。回測週數已隨新資料增至 38 週。</p>
+  </section>
+
+  <section>
+    <h2>停損／停利敏感度（持有 5 日）</h2>
+    <div class="toolbar">
+      <select id="exit-topn">
+        <option value="1">Top 1（單檔集中）</option>
+        <option value="5" selected>Top 5</option>
+      </select>
+      <select id="exit-mode">
+        <option value="all" selected>全程持有</option>
+        <option value="cashWhenOff">跌破 MA60 空手</option>
+      </select>
+    </div>
+    <div class="tablewrap"><table id="exit"></table></div>
+  </section>
+
+  <section>
+    <h2>持有天數敏感度（無停損停利）</h2>
+    <p class="muted" style="font-size:15px">10 日持有期別重疊，只列每期統計、不算累積報酬。</p>
+    <div class="tablewrap"><table id="holding"></table></div>
+  </section>
+
+  <section>
+    <h2>候選清單紙上追蹤</h2>
+    <p class="muted" style="font-size:15px">訊號日收盤選股、次一交易日開盤進場、持有 5 日；報酬已扣 0.585% 成本。研究觀察，非買賣建議。</p>
+    <div id="paper"></div>
   </section>
 
   <section>
@@ -90,6 +127,12 @@ function render(){
   $("#regime").innerHTML="<thead><tr><th>策略</th>"+modes.map(m=>`<th>${m[1]}</th>`).join("")+"</tr></thead><tbody>"+
     rows.map(r=>`<tr><td>${r.strategy}</td>`+modes.map(m=>`<td>${cell(r.strategy,m[0])}</td>`).join("")+"</tr>").join("")+"</tbody>";
 }
+function renderExit(){
+  const topn=+$("#exit-topn").value, mode=$("#exit-mode").value;
+  const rows=data.exitStudy.filter(r=>r.topN===topn&&r.mode===mode);
+  $("#exit").innerHTML="<thead><tr><th>策略</th><th>出場規則</th><th>平均週%</th><th>中位週%</th><th>勝率%</th><th>&gt;10%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rows.map(r=>`<tr><td>${r.strategy}</td><td>${r.variant}</td><td>${r.avgWeekly}</td><td>${r.medianWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+}
 fetch("data/public/research.json").then(r=>r.json()).then(d=>{
   data=d;
   $("#meta").textContent=`回測期間 ${d.period[0]} ～ ${d.period[1]}｜${d.weeks} 個換股週｜資料至 ${d.latestDate}`;
@@ -101,8 +144,19 @@ fetch("data/public/research.json").then(r=>r.json()).then(d=>{
     <div class="eventgroup"><h3>${name}</h3><div class="chips">
     ${list.map(s=>`<span class="chip">${s.code} ${s.name}｜收盤 ${s.close}｜5日 ${s.ret5}%｜20日 ${s.ret20}%</span>`).join("")}
     </div></div>`).join("");
+  $("#holding").innerHTML="<thead><tr><th>策略</th><th>Top N</th><th>持有日數</th><th>期數</th><th>平均每期%</th><th>中位%</th><th>勝率%</th><th>&gt;10%期數</th><th>最差一期%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    data.holdingStudy.map(r=>`<tr><td>${r.strategy}</td><td>${r.topN}</td><td>${r.holdDays}</td><td>${r.cohorts}</td><td>${r.avgWeekly}</td><td>${r.medianWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative??"—"}</td><td>${r.maxDrawdown??"—"}</td></tr>`).join("")+"</tbody>";
+  $("#paper").innerHTML=data.paperTracking.slice().reverse().map(c=>`
+    <div class="eventgroup"><h3>訊號日 ${c.signalDate}</h3>
+    ${Object.entries(c.strategies).map(([name,list])=>`
+      <p style="margin:6px 0"><b>${name}</b> Top 5 平均 ${c.avgRetTop5[name]??"—"}%</p>
+      <div class="chips">${list.map(s=>`<span class="chip">${s.code} ${s.name}｜${s.entryDate?`進場 ${s.entryDate} ${s.entry}`:"待進場"}${s.retPct!==null?`｜${s.retPct}%`:""}｜${s.status}</span>`).join("")}</div>`).join("")}
+    </div>`).join("");
   $("#topn").addEventListener("change",render);
+  $("#exit-topn").addEventListener("change",renderExit);
+  $("#exit-mode").addEventListener("change",renderExit);
   render();
+  renderExit();
 });
 </script>
 </body>

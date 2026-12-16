@@ -16,6 +16,21 @@ Iteration 1 (2026-12-15): market-regime filter.
 - Variants per strategy: always invested / cash when regime off /
   half exposure when regime off. Cash weeks earn 0%.
 
+Iteration 2 (2026-12-16): exit rules and holding-period sensitivity.
+- Stop-loss / take-profit as resting orders during the 5-day hold:
+  checked against each holding day's low/high; gap-through exits at
+  that day's open, otherwise at the trigger level. If both trigger
+  the same day the stop is assumed first (conservative). Assumes the
+  exit is executable; limit-down-locked days would make real stops
+  worse than simulated. Early exit leaves cash for the rest of week.
+- Holding 3/5/10 trading days on the same weekly signal cohorts.
+  10-day cohorts overlap, so only per-cohort statistics are reported
+  (no compounded cumulative) for that horizon.
+- Paper tracking: each run's candidate lists are kept as a cohort
+  (signal date = latest data date) and marked to market on later
+  runs; entry is the next trading day's open, planned exit the open
+  5 trading days after entry. Research observation only.
+
 Output: data/public/research.json for research.html.
 This is research tooling, not investment advice.
 """
@@ -57,6 +72,7 @@ def features(h: dict, i: int) -> dict | None:
     if i + 6 < len(c) and h["open"][i + 1] and h["open"][i + 6]:
         fwd = h["open"][i + 6] / h["open"][i + 1] - 1 - COST
     return {
+        "_h": h, "_i": i,
         "code": h["code"], "name": h["name"], "market": h["market"],
         "close": c[i],
         "ret5": c[i] / c[i - 5] - 1, "ret20": c[i] / c[i - 20] - 1,
@@ -111,6 +127,32 @@ def summarize(weekly: list[float]) -> dict:
         "cumulative": round((equity - 1) * 100, 1),
         "maxDrawdown": round(max_dd * 100, 1),
     }
+
+
+def path_return(row: dict, hold: int = 5, stop: float | None = None,
+                take: float | None = None) -> float | None:
+    """Return from buying at t+1 open, holding `hold` trading days.
+
+    Optional stop-loss / take-profit fractions (e.g. -0.08 / +0.15)
+    act as resting orders checked against each holding day's low/high.
+    Gap-through exits at that day's open; otherwise at the trigger
+    level. Stop wins ties within a day. Cost deducted once.
+    """
+    h, i = row["_h"], row["_i"]
+    o, hi, lo = h["open"], h["high"], h["low"]
+    if i + 1 + hold >= len(o) or not o[i + 1]:
+        return None
+    entry = o[i + 1]
+    for d in range(i + 1, i + 1 + hold):
+        if not (o[d] and hi[d] and lo[d]):
+            return None
+        if stop is not None and lo[d] <= entry * (1 + stop):
+            return min(o[d], entry * (1 + stop)) / entry - 1 - COST
+        if take is not None and hi[d] >= entry * (1 + take):
+            return max(o[d], entry * (1 + take)) / entry - 1 - COST
+    if not o[i + 1 + hold]:
+        return None
+    return o[i + 1 + hold] / entry - 1 - COST
 
 
 def regime_series(stocks: list[dict], dates: list[str]) -> list[dict]:
@@ -171,11 +213,13 @@ def main() -> None:
 
     # Weekly return series per strategy / TopN (reused by regime analysis).
     series = {}
+    ranked_by_strategy = {}
     for name, fn in STRATEGIES.items():
         ranked = []
         for _, rows in by_date:
             z = zscores(rows)
             ranked.append(sorted(rows, key=lambda r: fn(r, z), reverse=True))
+        ranked_by_strategy[name] = ranked
         for topn in (1, 3, 5, 10):
             series[(name, topn)] = [
                 statistics.fmean(p["fwd"] for p in picks[:topn])
@@ -228,6 +272,58 @@ def main() -> None:
         "history": regimes,
     }
 
+    # --- Iteration 2: stop-loss / take-profit and holding period ---
+    focus = ("短動能 ret5", "動能 ret20", "突破接近60日高", "均線多頭")
+    exit_variants = [
+        ("無停損停利", None, None), ("停損 -5%", -0.05, None),
+        ("停損 -8%", -0.08, None), ("停損 -10%", -0.10, None),
+        ("停利 +10%", None, 0.10), ("停利 +15%", None, 0.15),
+        ("停利 +20%", None, 0.20), ("停損-8%＋停利+15%", -0.08, 0.15),
+        ("停損-5%＋停利+10%", -0.05, 0.10),
+    ]
+
+    def cohort_series(name: str, topn: int, **kw) -> list[float]:
+        out = []
+        for picks in ranked_by_strategy[name]:
+            rets = [path_return(p, **kw) for p in picks[:topn]]
+            rets = [r for r in rets if r is not None]
+            out.append(statistics.fmean(rets) if rets else 0.0)
+        return out
+
+    exit_study = []
+    for name in focus:
+        for topn in (1, 5):
+            for label, stop, take in exit_variants:
+                weekly = cohort_series(name, topn, hold=5,
+                                       stop=stop, take=take)
+                exit_study.append({"strategy": name, "topN": topn,
+                                   "variant": label, "mode": "all",
+                                   **summarize(weekly)})
+                exit_study.append({
+                    "strategy": name, "topN": topn, "variant": label,
+                    "mode": "cashWhenOff",
+                    **summarize([w if m else 0.0
+                                 for w, m in zip(weekly, on)])})
+
+    holding_study = []
+    for name in focus:
+        for topn in (1, 5):
+            for hold in (3, 5, 10):
+                cohorts = []
+                for picks in ranked_by_strategy[name]:
+                    rets = [path_return(p, hold=hold)
+                            for p in picks[:topn]]
+                    rets = [r for r in rets if r is not None]
+                    if rets:
+                        cohorts.append(statistics.fmean(rets))
+                stats = summarize(cohorts)
+                if hold > 5:  # overlapping cohorts: no compounding claim
+                    stats["cumulative"] = None
+                    stats["maxDrawdown"] = None
+                holding_study.append({"strategy": name, "topN": topn,
+                                      "holdDays": hold,
+                                      "cohorts": len(cohorts), **stats})
+
     # Current candidates from the two most promising signals (research only).
     latest_date = ref["dates"][-1]
     rows = []
@@ -252,6 +348,56 @@ def main() -> None:
 
     regime["current"] = regime_series(stocks, [latest_date])[0]
 
+    # Paper tracking of candidate cohorts (research observation only).
+    by_code = {h["code"]: h for h in stocks}
+    cohorts: list[dict] = []
+    if OUT.exists():
+        prev = json.loads(OUT.read_text(encoding="utf-8"))
+        cohorts = prev.get("paperTracking", [])
+        prev_date = prev.get("latestDate")
+        if (prev_date and prev_date != latest_date
+                and prev.get("candidates")
+                and not any(c["signalDate"] == prev_date for c in cohorts)):
+            cohorts.append({
+                "signalDate": prev_date,
+                "strategies": {name: [{"code": p["code"], "name": p["name"]}
+                                      for p in picks[:5]]
+                               for name, picks in prev["candidates"].items()},
+            })
+    if not any(c["signalDate"] == latest_date for c in cohorts):
+        cohorts.append({
+            "signalDate": latest_date,
+            "strategies": {name: [{"code": p["code"], "name": p["name"]}
+                                  for p in picks[:5]]
+                           for name, picks in candidates.items()},
+        })
+    for cohort in cohorts:
+        for picks in cohort["strategies"].values():
+            for p in picks:
+                h = by_code.get(p["code"])
+                p.update(entryDate=None, entry=None, mark=None,
+                         retPct=None, status="待進場")
+                if not h:
+                    continue
+                j = bisect.bisect_right(h["dates"], cohort["signalDate"])
+                if j >= len(h["dates"]) or not h["open"][j]:
+                    continue
+                p["entryDate"], p["entry"] = h["dates"][j], h["open"][j]
+                if j + 5 < len(h["dates"]) and h["open"][j + 5]:
+                    p["mark"] = h["open"][j + 5]
+                    p["status"] = "已結束（持有5日）"
+                else:
+                    p["mark"] = h["close"][-1]
+                    p["status"] = f"持有中（第{len(h['dates']) - j}日）"
+                if p["mark"]:
+                    p["retPct"] = round(
+                        (p["mark"] / p["entry"] - 1 - COST) * 100, 2)
+        cohort["avgRetTop5"] = {
+            name: (round(statistics.fmean(
+                [p["retPct"] for p in picks if p["retPct"] is not None]), 2)
+                if any(p["retPct"] is not None for p in picks) else None)
+            for name, picks in cohort["strategies"].items()}
+
     OUT.write_text(json.dumps({
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "latestDate": latest_date,
@@ -262,7 +408,10 @@ def main() -> None:
         "benchmark": benchmark,
         "results": results,
         "regime": regime,
+        "exitStudy": exit_study,
+        "holdingStudy": holding_study,
         "candidates": candidates,
+        "paperTracking": cohorts,
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"weeks={len(by_date)} period={ref['dates'][rebalance[0]]}..{ref['dates'][rebalance[-1]]}")
 
