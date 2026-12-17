@@ -42,6 +42,15 @@
       <li><b>紙上追蹤（12-14 訊號、12-15 開盤進場、至 12-16 收盤）：</b>短動能 Top 5 平均 +0.69%、突破 Top 5 +0.02%、均線多頭 Top 5 -2.28%（已扣成本）。指數仍低於 MA60 約 15%，依濾網規則屬空手環境，這批僅為觀察樣本。</li>
     </ul>
     <p class="muted">方法註記：停損／停利以掛單模擬，逐日用最低／最高價檢查是否觸發，跳空穿越以當日開盤價成交、同日雙觸發先算停損；假設觸發價可成交，跌停鎖死日實際會更差。回測週數已隨新資料增至 38 週。</p>
+
+    <h3>迭代 3：當沖與盤中當沖（2026-12-17）</h3>
+    <ul>
+      <li><b>盤中追強勢，期望值全面為負。</b>用 5 分鐘線（近 59 個交易日、成交金額前 80 檔、成本含滑價 0.635%）回測：ORB 30 分鐘區間突破做多平均日 -1.14%、勝率 16%；VWAP 動能追買 -1.12%；只選每日相對強勢 Top 5 更差（-1.29%）。加大盤分段也救不回來：指數在 MA60 之上時 ORB 仍是 -0.87%。盤中停損 2% 只能把虧損收斂（-1.14% → -0.91%），改變不了負期望。</li>
+      <li><b>唯一正期望的盤中策略是逆勢放空跳空股，而且只在空頭環境成立。</b>跳空上漲 &gt;2% 後、09:30 跌破開盤價放空、收盤回補：全部樣本平均日 +0.45%、勝率 56%；但分段後，指數在 MA60 之下時 +1.07%／勝率 67%，在 MA60 之上時 -0.64%／勝率 37%。加停損 2% 後空頭段平均日 +1.09%、最大回撤 -9.2%。這與週頻濾網是同一個故事：環境決定方向。</li>
+      <li><b>但放空當沖的實務門檻很高。</b>需要券源、可能被強制回補、跳空續漲時軋空風險大，且樣本只有 52 天、含一段急跌，+1%／日的數字很可能高估。結論是「值得繼續驗證」，不是「可以照做」。</li>
+      <li><b>與週頻策略的結合方式：當沖不負責賺錢，負責避開追價。</b>週頻訊號在收盤產生、隔日開盤進場，若隔日跳空大漲，盤中數據顯示追買的期望值很差；較合理的是跳空過大時延後或放棄進場。這個「跳空濾網」會在後續迭代用週頻回測驗證。</li>
+    </ul>
+    <p class="muted">方法註記：5 分鐘線為個人研究用途，原始資料不公開；訊號只用已完成 K 棒、次一根開盤成交；停損以盤中低/高價觸發模擬，跳空穿越實際成交會更差。樣本約 59 天且涵蓋大盤急跌段，結論需更多樣本驗證。</p>
   </section>
 
   <section>
@@ -63,6 +72,13 @@
     <h2>持有天數敏感度（無停損停利）</h2>
     <p class="muted" style="font-size:15px">10 日持有期別重疊，只列每期統計、不算累積報酬。</p>
     <div class="tablewrap"><table id="holding"></table></div>
+  </section>
+
+
+  <section>
+    <h2>盤中當沖回測（5 分鐘線）</h2>
+    <p class="muted" style="font-size:15px" id="intraday-meta"></p>
+    <div class="tablewrap"><table id="intraday"></table></div>
   </section>
 
   <section>
@@ -158,6 +174,12 @@ fetch("data/public/research.json").then(r=>r.json()).then(d=>{
   render();
   renderExit();
 });
+
+fetch("data/public/intraday.json").then(r=>r.json()).then(d=>{
+  $("#intraday-meta").textContent=`期間 ${d.period[0]} ～ ${d.period[1]}｜${d.days} 個交易日｜成交金額前 ${d.universe} 檔｜成本含滑價 ${d.costPct}%。平均日% 為每日所有觸發訊號等權重。`;
+  $("#intraday").innerHTML="<thead><tr><th>策略</th><th>範圍</th><th>天數</th><th>交易數</th><th>平均日%</th><th>勝率%</th><th>最差日%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    d.results.map(r=>`<tr><td>${r.strategy}</td><td>${r.scope}</td><td>${r.days}</td><td>${r.trades}</td><td>${r.avgDaily}</td><td>${r.winRate}</td><td>${r.worstDay}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+}).catch(()=>{});
 </script>
 </body>
 </html>
