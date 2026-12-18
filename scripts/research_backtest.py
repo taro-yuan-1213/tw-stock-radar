@@ -31,6 +31,17 @@ Iteration 2 (2026-12-16): exit rules and holding-period sensitivity.
   runs; entry is the next trading day's open, planned exit the open
   5 trading days after entry. Research observation only.
 
+Iteration 4 (2026-12-18): parameter robustness, segmented validation,
+and the gap-up entry filter proposed in iteration 3.
+- Regime-filter window MA20/60/120 compared on the common sample
+  where MA120 exists (earlier weeks excluded for all windows).
+- Sample split into first/second half; momentum lookback 3/5/10/20/60;
+  transaction cost x1/x2/x3. All on Top 5 focus strategies.
+- Gap filter: entry-day gap = open(t+1)/close(t)-1. Variants skip
+  the slot (cash) or delay entry to t+2 open (exit still t+6 open)
+  when the gap exceeds +3/+5/+7%. Plus pooled gap buckets over all
+  candidates to check the mechanism, not just the Top 5 outcome.
+
 Output: data/public/research.json for research.html.
 This is research tooling, not investment advice.
 """
@@ -75,7 +86,9 @@ def features(h: dict, i: int) -> dict | None:
         "_h": h, "_i": i,
         "code": h["code"], "name": h["name"], "market": h["market"],
         "close": c[i],
-        "ret5": c[i] / c[i - 5] - 1, "ret20": c[i] / c[i - 20] - 1,
+        "ret3": c[i] / c[i - 3] - 1,
+        "ret5": c[i] / c[i - 5] - 1, "ret10": c[i] / c[i - 10] - 1,
+        "ret20": c[i] / c[i - 20] - 1,
         "ret60": c[i] / c[i - 60] - 1,
         "volratio": (v[i] / vol_base) if v[i] and vol_base else 0,
         "insti_ratio": insti5 * c[i] / (avgval * 5) if avgval else 0,
@@ -97,7 +110,8 @@ STRATEGIES = {
     "複合:動能+量+法人": lambda r, z: z["ret20"][r["code"]] + z["volratio"][r["code"]] + z["insti_ratio"][r["code"]],
     "反轉:跌深": lambda r, z: -z["ret20"][r["code"]],
 }
-ZKEYS = ("ret5", "ret20", "volratio", "insti_ratio", "ma_align", "above60")
+ZKEYS = ("ret3", "ret5", "ret10", "ret20", "ret60",
+         "volratio", "insti_ratio", "ma_align", "above60")
 
 
 def zscores(rows: list[dict]) -> dict:
@@ -167,6 +181,8 @@ def regime_series(stocks: list[dict], dates: list[str]) -> list[dict]:
         assert i < len(tdates) and tdates[i] == d, f"no TAIEX for {d}"
         ma60 = statistics.fmean(tclose[i - 59:i + 1])
         ma20 = statistics.fmean(tclose[i - 19:i + 1])
+        ma120 = (statistics.fmean(tclose[i - 119:i + 1])
+                 if i >= 119 else None)
         adv = tot = above = atot = 0
         for h in stocks:
             j = bisect.bisect_left(h["dates"], d)
@@ -183,6 +199,10 @@ def regime_series(stocks: list[dict], dates: list[str]) -> list[dict]:
             "date": d, "taiex": tclose[i],
             "vsMa60": round((tclose[i] / ma60 - 1) * 100, 2),
             "vsMa20": round((tclose[i] / ma20 - 1) * 100, 2),
+            "vsMa120": (round((tclose[i] / ma120 - 1) * 100, 2)
+                        if ma120 else None),
+            "on20": tclose[i] > ma20,
+            "on120": (tclose[i] > ma120) if ma120 else None,
             "advancersPct": round(adv / tot * 100, 1) if tot else None,
             "aboveMa60Pct": round(above / atot * 100, 1) if atot else None,
             "on": tclose[i] > ma60,
@@ -324,6 +344,139 @@ def main() -> None:
                                       "holdDays": hold,
                                       "cohorts": len(cohorts), **stats})
 
+    # --- Iteration 4: robustness, segmentation, gap filter ---
+    dates = [d for d, _ in by_date]
+    focus5 = {name: series[(name, 5)] for name in focus}
+    focus5["對照組（全候選等權）"] = bench_weekly
+
+    # MA-window sensitivity on the common sample where MA120 exists.
+    common = [k for k, r in enumerate(regimes) if r["on120"] is not None]
+    ma_masks = {
+        "無濾網": [True] * len(common),
+        "MA20": [regimes[k]["on20"] for k in common],
+        "MA60": [regimes[k]["on"] for k in common],
+        "MA120": [regimes[k]["on120"] for k in common],
+    }
+    ma_filter = []
+    for name, weekly in focus5.items():
+        sub = [weekly[k] for k in common]
+        for label, mask in ma_masks.items():
+            adj = [w if m else 0.0 for w, m in zip(sub, mask)]
+            ma_filter.append({
+                "strategy": name, "filter": label,
+                "weeks": len(common), "weeksOff": len(common) - sum(mask),
+                **summarize(adj)})
+
+    # First/second half of the sample (no parameter chosen on either).
+    mid = len(dates) // 2
+    halves = []
+    for name, weekly in focus5.items():
+        for half, idx in ((1, range(0, mid)), (2, range(mid, len(dates)))):
+            idx = list(idx)
+            for mode in ("all", "cashWhenOff"):
+                adj = [weekly[k] if mode == "all" or on[k] else 0.0
+                       for k in idx]
+                halves.append({
+                    "strategy": name, "half": half, "mode": mode,
+                    "weeks": len(idx), "weeksOff": sum(not on[k] for k in idx),
+                    "period": [dates[idx[0]], dates[idx[-1]]],
+                    **summarize(adj)})
+
+    # Momentum lookback sensitivity (Top 5, z-scored ranking).
+    lookback = []
+    for key in ("ret3", "ret5", "ret10", "ret20", "ret60"):
+        weekly = []
+        for _, rows in by_date:
+            z = zscores(rows)
+            picks = sorted(rows, key=lambda r: z[key][r["code"]],
+                           reverse=True)[:5]
+            weekly.append(statistics.fmean(p["fwd"] for p in picks))
+        for mode in ("all", "cashWhenOff"):
+            adj = [w if mode == "all" or m else 0.0
+                   for w, m in zip(weekly, on)]
+            lookback.append({"lookback": key, "mode": mode,
+                             **summarize(adj)})
+
+    # Cost sensitivity: fwd already deducts 1x cost; subtract the rest
+    # only in invested weeks.
+    cost_study = []
+    for name in focus:
+        weekly = series[(name, 5)]
+        for mult in (1, 2, 3):
+            for mode in ("all", "cashWhenOff"):
+                adj = [(w - (mult - 1) * COST)
+                       if mode == "all" or m else 0.0
+                       for w, m in zip(weekly, on)]
+                cost_study.append({"strategy": name, "costMult": mult,
+                                   "mode": mode, **summarize(adj)})
+
+    # Gap-up entry filter on Top 5 slots (skip = cash slot, delay =
+    # enter t+2 open, exit still t+6 open).
+    def gap_slot_return(row: dict, thr: float, action: str) -> float:
+        h, i = row["_h"], row["_i"]
+        gap = h["open"][i + 1] / h["close"][i] - 1
+        if gap <= thr:
+            return row["fwd"]
+        if action == "skip":
+            return 0.0
+        if i + 6 < len(h["open"]) and h["open"][i + 2] and h["open"][i + 6]:
+            return h["open"][i + 6] / h["open"][i + 2] - 1 - COST
+        return 0.0
+
+    gap_study = []
+    for name in focus:
+        variants = [("基準（照常進場）", None, None)]
+        for thr in (0.03, 0.05, 0.07):
+            variants.append((f"跳空>{thr:.0%} 放棄", thr, "skip"))
+            variants.append((f"跳空>{thr:.0%} 延後1日", thr, "delay"))
+        for label, thr, action in variants:
+            weekly, triggered = [], 0
+            for picks in ranked_by_strategy[name]:
+                slots = []
+                for p in picks[:5]:
+                    if thr is None:
+                        slots.append(p["fwd"])
+                    else:
+                        gap = (p["_h"]["open"][p["_i"] + 1]
+                               / p["_h"]["close"][p["_i"]] - 1)
+                        triggered += gap > thr
+                        slots.append(gap_slot_return(p, thr, action))
+                weekly.append(statistics.fmean(slots))
+            for mode in ("all", "cashWhenOff"):
+                adj = [w if mode == "all" or m else 0.0
+                       for w, m in zip(weekly, on)]
+                gap_study.append({
+                    "strategy": name, "variant": label, "mode": mode,
+                    "triggeredSlots": triggered,
+                    "totalSlots": len(by_date) * 5, **summarize(adj)})
+
+    # Mechanism check: pooled entry-day gap buckets over all candidates.
+    buckets = [("≤0%", None, 0.0), ("0～3%", 0.0, 0.03),
+               ("3～5%", 0.03, 0.05), ("5～7%", 0.05, 0.07),
+               (">7%", 0.07, None)]
+    gap_buckets = []
+    pooled = [(r["_h"]["open"][r["_i"] + 1] / r["_h"]["close"][r["_i"]] - 1,
+               r["fwd"]) for _, rows in by_date for r in rows]
+    for label, lo, hi in buckets:
+        vals = [f for g, f in pooled
+                if (lo is None or g > lo) and (hi is None or g <= hi)]
+        gap_buckets.append({
+            "bucket": label, "count": len(vals),
+            "avgFwd": round(statistics.fmean(vals) * 100, 2),
+            "medianFwd": round(statistics.median(vals) * 100, 2),
+            "winRate": round(sum(v > 0 for v in vals) / len(vals) * 100)})
+
+    robustness = {
+        "maFilter": ma_filter,
+        "maFilterPeriod": [dates[common[0]], dates[common[-1]]],
+        "maFilterWeeks": len(common),
+        "halves": halves,
+        "lookback": lookback,
+        "cost": cost_study,
+        "gapStudy": gap_study,
+        "gapBuckets": gap_buckets,
+    }
+
     # Current candidates from the two most promising signals (research only).
     latest_date = ref["dates"][-1]
     rows = []
@@ -410,6 +563,7 @@ def main() -> None:
         "regime": regime,
         "exitStudy": exit_study,
         "holdingStudy": holding_study,
+        "robustness": robustness,
         "candidates": candidates,
         "paperTracking": cohorts,
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

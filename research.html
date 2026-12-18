@@ -51,6 +51,46 @@
       <li><b>與週頻策略的結合方式：當沖不負責賺錢，負責避開追價。</b>週頻訊號在收盤產生、隔日開盤進場，若隔日跳空大漲，盤中數據顯示追買的期望值很差；較合理的是跳空過大時延後或放棄進場。這個「跳空濾網」會在後續迭代用週頻回測驗證。</li>
     </ul>
     <p class="muted">方法註記：5 分鐘線為個人研究用途，原始資料不公開；訊號只用已完成 K 棒、次一根開盤成交；停損以盤中低/高價觸發模擬，跳空穿越實際成交會更差。樣本約 59 天且涵蓋大盤急跌段，結論需更多樣本驗證。</p>
+
+    <h3>迭代 4：參數穩健性、分段驗證與跳空濾網（2026-12-18）</h3>
+    <ul>
+      <li><b>MA60 不是隨手挑的幸運參數，但也不是萬能。</b>在 MA120 有資料的共同樣本（26 週，2026-06-04～12-07，偏空頭）比較濾網窗格：短動能 Top 5 無濾網平均週 +0.18%、最大回撤 -38.8%；MA20 空手 14 週、平均 +0.41%（太敏感，錯過反彈）；MA60 空手 11 週、平均 +1.14%、回撤 -11.2%；MA120 只空手 6 週、平均 +0.97% 但回撤 -21.4%（太慢）。均線多頭同樣以 MA60 最佳（+1.22%）。但「突破接近 60 日高」加任何濾網都變差（無濾網 -0.08%、MA60 -0.67%），濾網只對動能類有效。</li>
+      <li><b>分段驗證：動能＋濾網兩半都為正，但強度減半。</b>前半（03-09～07-20，偏多、只空手 1 週）短動能平均週 +2.68%、均線多頭 +3.65%；後半（07-27～12-07，空手 10/19 週）降到 +1.27% 與 +1.12%，對照組後半是 -1.52%。方向一致、量級不穩，不能把前半的數字當期望值。突破策略後半轉負（+0.82% → -0.55%），加上成本加倍就轉負（見下），<b>淘汰為獨立策略</b>，只保留觀察。</li>
+      <li><b>動能回望期是高原、不是尖峰。</b>ret3／ret5／ret10／ret20（Top 5＋MA60 濾網）平均週 +2.03%／+1.97%／+2.42%／+1.85%，ret60 降到 +1.59% 且回撤最深。3～20 日都成立表示訊號不是參數巧合；但現在改挑最高的 ret10 就是過度配適，研究上維持原參數、把高原當證據。</li>
+      <li><b>成本壓力測試：動能撐得住，突破撐不住。</b>交易成本放大到 2 倍／3 倍（0.585% → 1.17%／1.76%），短動能平均週仍有 +1.56%／+1.14%，均線多頭 +1.97%／+1.55%；突破在 2 倍成本就轉負（-0.28%）。滑價假設若偏樂觀，動能結論仍站得住。</li>
+      <li><b>跳空濾網假設被否證：週頻進場不該躲跳空。</b>迭代 3 推測「隔日跳空大漲就延後／放棄進場」，回測結果相反。全部候選股依進場日跳空分組，持有 5 日平均報酬：跳空 ≤0% 為 -0.65%、0～3% 為 -0.70%、3～5% 為 -0.25%、5～7% 為 +0.49%、&gt;7% 為 +1.77%（勝率 55%）。對 Top 5 實際套用：短動能基準平均週 +1.32%，跳空 &gt;3% 放棄降到 +0.98%、延後 1 日 +1.30%；均線多頭基準 +2.26%，放棄 +1.45%、延後 +1.99%。盤中追價當天是負期望，但跳空本身是動能訊號的一部分、報酬在後續幾天實現——<b>當沖的結論不能直接搬到週頻</b>。跳空濾網不採用。</li>
+      <li><b>目前狀態與紙上追蹤：</b>12-18 指數 38,437，仍低於 MA60 約 11.2%、MA20 約 1.4%，濾網維持空手。12-14 訊號紙上組合持有至 12-18：短動能 Top 5 平均 +13.65%、均線多頭 +6.08%、突破 -0.40%；12-16 訊號（12-17 進場）：-0.84%／+3.83%／+0.52%。空手環境下紙上組合大漲，正是濾網「錯過反彈第一段」的代價樣本，單一週不構成推翻濾網的證據。</li>
+    </ul>
+    <p class="muted">方法註記：MA 窗格比較只用 MA120 可計算的 26 週共同樣本（偏空頭，對濾網有利，數字不可與全樣本直接比）；分段以週數對半切、未依結果挑切點；跳空＝進場日開盤／訊號日收盤－1，放棄＝該檔部位留現金、延後＝次日開盤進場且出場日不變。樣本仍只有 38 週、單一市場週期，所有結論都是樣本內證據。</p>
+  </section>
+
+  <section>
+    <h2>大盤濾網窗格敏感度（共同樣本，Top 5）</h2>
+    <p class="muted" style="font-size:15px" id="ma-meta"></p>
+    <div class="tablewrap"><table id="mafilter"></table></div>
+  </section>
+
+  <section>
+    <h2>樣本前後半分段驗證（Top 5，跌破 MA60 空手）</h2>
+    <div class="tablewrap"><table id="halves"></table></div>
+  </section>
+
+  <section>
+    <h2>動能回望期與成本敏感度（Top 5，跌破 MA60 空手）</h2>
+    <div class="tablewrap"><table id="lookback"></table></div>
+    <div class="tablewrap" style="margin-top:12px"><table id="cost"></table></div>
+  </section>
+
+  <section>
+    <h2>跳空進場濾網（Top 5）</h2>
+    <p class="muted" style="font-size:15px" id="gap-buckets"></p>
+    <div class="toolbar">
+      <select id="gap-mode">
+        <option value="all" selected>全程持有</option>
+        <option value="cashWhenOff">跌破 MA60 空手</option>
+      </select>
+    </div>
+    <div class="tablewrap"><table id="gap"></table></div>
   </section>
 
   <section>
@@ -149,6 +189,12 @@ function renderExit(){
   $("#exit").innerHTML="<thead><tr><th>策略</th><th>出場規則</th><th>平均週%</th><th>中位週%</th><th>勝率%</th><th>&gt;10%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
     rows.map(r=>`<tr><td>${r.strategy}</td><td>${r.variant}</td><td>${r.avgWeekly}</td><td>${r.medianWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
 }
+function renderGap(){
+  const mode=$("#gap-mode").value;
+  const rows=data.robustness.gapStudy.filter(r=>r.mode===mode);
+  $("#gap").innerHTML="<thead><tr><th>策略</th><th>進場規則</th><th>觸發檔次</th><th>平均週%</th><th>勝率%</th><th>&gt;10%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rows.map(r=>`<tr><td>${r.strategy}</td><td>${r.variant}</td><td>${r.triggeredSlots}/${r.totalSlots}</td><td>${r.avgWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+}
 fetch("data/public/research.json").then(r=>r.json()).then(d=>{
   data=d;
   $("#meta").textContent=`回測期間 ${d.period[0]} ～ ${d.period[1]}｜${d.weeks} 個換股週｜資料至 ${d.latestDate}`;
@@ -168,11 +214,25 @@ fetch("data/public/research.json").then(r=>r.json()).then(d=>{
       <p style="margin:6px 0"><b>${name}</b> Top 5 平均 ${c.avgRetTop5[name]??"—"}%</p>
       <div class="chips">${list.map(s=>`<span class="chip">${s.code} ${s.name}｜${s.entryDate?`進場 ${s.entryDate} ${s.entry}`:"待進場"}${s.retPct!==null?`｜${s.retPct}%`:""}｜${s.status}</span>`).join("")}</div>`).join("")}
     </div>`).join("");
+  const rb=d.robustness;
+  $("#ma-meta").textContent=`共同樣本 ${rb.maFilterPeriod[0]} ～ ${rb.maFilterPeriod[1]}｜${rb.maFilterWeeks} 週（MA120 可計算期間，偏空頭）。平均週% 以全部週計算，空手週計 0%。`;
+  $("#mafilter").innerHTML="<thead><tr><th>策略</th><th>濾網</th><th>空手週數</th><th>平均週%</th><th>勝率%</th><th>&gt;10%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rb.maFilter.map(r=>`<tr><td>${r.strategy}</td><td>${r.filter}</td><td>${r.weeksOff}/${r.weeks}</td><td>${r.avgWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+  $("#halves").innerHTML="<thead><tr><th>策略</th><th>分段</th><th>期間</th><th>空手週數</th><th>平均週%</th><th>勝率%</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rb.halves.filter(r=>r.mode==="cashWhenOff").map(r=>`<tr><td>${r.strategy}</td><td>第${r.half}半</td><td>${r.period[0]}～${r.period[1]}</td><td>${r.weeksOff}/${r.weeks}</td><td>${r.avgWeekly}</td><td>${r.winRate}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+  $("#lookback").innerHTML="<thead><tr><th>動能回望期</th><th>平均週%</th><th>中位週%</th><th>勝率%</th><th>&gt;10%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rb.lookback.filter(r=>r.mode==="cashWhenOff").map(r=>`<tr><td>${r.lookback}</td><td>${r.avgWeekly}</td><td>${r.medianWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+  $("#cost").innerHTML="<thead><tr><th>策略</th><th>成本倍數</th><th>平均週%</th><th>勝率%</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+    rb.cost.filter(r=>r.mode==="cashWhenOff").map(r=>`<tr><td>${r.strategy}</td><td>${r.costMult}x</td><td>${r.avgWeekly}</td><td>${r.winRate}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+  $("#gap-buckets").textContent="全部候選股依進場日跳空分組的 5 日平均報酬（已扣成本）："+
+    rb.gapBuckets.map(b=>`${b.bucket} ${b.avgFwd}%（勝率 ${b.winRate}%，n=${b.count}）`).join("｜");
   $("#topn").addEventListener("change",render);
   $("#exit-topn").addEventListener("change",renderExit);
   $("#exit-mode").addEventListener("change",renderExit);
+  $("#gap-mode").addEventListener("change",renderGap);
   render();
   renderExit();
+  renderGap();
 });
 
 fetch("data/public/intraday.json").then(r=>r.json()).then(d=>{
