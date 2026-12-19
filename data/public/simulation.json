@@ -1,0 +1,36 @@
+{
+ "status": "pending",
+ "startDate": "2026-12-21",
+ "initialCapital": 1000000,
+ "initialNav": 100,
+ "costPct": 0.585,
+ "note": "正式模擬組合將於 2026-12-21 研究最終交付後啟動；每個策略獨立計算淨值，嚴格套用大盤 MA60 濾網（指數低於 MA60 持有現金）。紙上模擬，非投資建議，不進行實際交易。",
+ "strategies": [
+  {
+   "id": "short-momentum-top5",
+   "name": "短動能 ret5 Top 5＋MA60 濾網",
+   "rule": "訊號日收盤以近 5 日報酬排名取前 5，次一交易日開盤進場、持有 5 個交易日；指數低於 MA60 時持有現金。",
+   "nav": 100,
+   "totalReturnPct": 0,
+   "maxDrawdownPct": 0,
+   "winRatePct": null,
+   "weeks": 0,
+   "position": "尚未啟動",
+   "navHistory": [],
+   "trades": []
+  },
+  {
+   "id": "ma-alignment-top5",
+   "name": "均線多頭 Top 5＋MA60 濾網",
+   "rule": "訊號日收盤以均線多頭排列強度排名取前 5，次一交易日開盤進場、持有 5 個交易日；指數低於 MA60 時持有現金。",
+   "nav": 100,
+   "totalReturnPct": 0,
+   "maxDrawdownPct": 0,
+   "winRatePct": null,
+   "weeks": 0,
+   "position": "尚未啟動",
+   "navHistory": [],
+   "trades": []
+  }
+ ]
+}

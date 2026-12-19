@@ -127,6 +127,13 @@
     <div id="paper"></div>
   </section>
 
+
+  <section>
+    <h2>正式模擬組合（實戰模擬績效）</h2>
+    <p class="muted" style="font-size:15px" id="sim-note">載入中…</p>
+    <div id="simulation"></div>
+  </section>
+
   <section>
     <h2>大盤濾網比較（指數跌破 MA60 時空手／半倉）</h2>
     <p class="muted" style="font-size:15px">平均週% 以全部回測週計算（空手週計 0%）。與下方策略表共用同一個 Top N 切換。</p>
@@ -240,6 +247,20 @@ fetch("data/public/intraday.json").then(r=>r.json()).then(d=>{
   $("#intraday").innerHTML="<thead><tr><th>策略</th><th>範圍</th><th>天數</th><th>交易數</th><th>平均日%</th><th>勝率%</th><th>最差日%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
     d.results.map(r=>`<tr><td>${r.strategy}</td><td>${r.scope}</td><td>${r.days}</td><td>${r.trades}</td><td>${r.avgDaily}</td><td>${r.winRate}</td><td>${r.worstDay}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
 }).catch(()=>{});
+
+fetch("data/public/simulation.json").then(r=>r.json()).then(d=>{
+  const fmt=v=>v===null||v===undefined?"—":v;
+  $("#sim-note").textContent=`啟動日 ${d.startDate}｜假設資金 ${d.initialCapital.toLocaleString()} 元｜起始淨值 ${d.initialNav}｜成本 ${d.costPct}%。${d.note}`;
+  $("#simulation").innerHTML=d.strategies.map(st=>`
+    <details class="eventgroup" style="margin:10px 0">
+      <summary style="cursor:pointer"><b>${st.name}</b>｜淨值 ${fmt(st.nav)}｜累積 ${fmt(st.totalReturnPct)}%｜最大回撤 ${fmt(st.maxDrawdownPct)}%｜勝率 ${fmt(st.winRatePct)}%｜${st.weeks} 週｜目前：${st.position}</summary>
+      <p class="muted" style="font-size:15px">${st.rule}</p>
+      <h4>淨值紀錄</h4>
+      ${st.navHistory.length?`<div class="tablewrap"><table><thead><tr><th>日期</th><th>淨值</th><th>週報酬%</th><th>濾網狀態</th><th>持股</th></tr></thead><tbody>${st.navHistory.map(n=>`<tr><td>${n.date}</td><td>${n.nav}</td><td>${fmt(n.weekReturnPct)}</td><td>${n.filter}</td><td>${(n.holdings||[]).join("、")||"現金"}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">尚無紀錄，啟動後每週更新。</p>'}
+      <h4>交易明細與理由</h4>
+      ${st.trades.length?`<div class="tablewrap"><table><thead><tr><th>訊號日</th><th>股票</th><th>進場</th><th>出場／現價</th><th>報酬%</th><th>狀態</th><th>選股理由</th><th>出場理由</th></tr></thead><tbody>${st.trades.map(t=>`<tr><td>${t.signalDate}</td><td>${t.code} ${t.name}</td><td>${t.entryDate} @ ${t.entry}</td><td>${t.exitDate?t.exitDate+" @ ":""}${fmt(t.exit??t.mark)}</td><td>${fmt(t.retPct)}</td><td>${t.status}</td><td style="white-space:normal;min-width:220px">${t.reason}</td><td style="white-space:normal;min-width:160px">${t.exitReason||"—"}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">尚無交易，啟動後逐筆記錄進出場與理由。</p>'}
+    </details>`).join("");
+}).catch(()=>{$("#sim-note").textContent="模擬資料尚未建立。";});
 </script>
 </body>
 </html>
