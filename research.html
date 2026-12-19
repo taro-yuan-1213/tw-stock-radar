@@ -62,6 +62,25 @@
       <li><b>目前狀態與紙上追蹤：</b>12-18 指數 38,437，仍低於 MA60 約 11.2%、MA20 約 1.4%，濾網維持空手。12-14 訊號紙上組合持有至 12-18：短動能 Top 5 平均 +13.65%、均線多頭 +6.08%、突破 -0.40%；12-16 訊號（12-17 進場）：-0.84%／+3.83%／+0.52%。空手環境下紙上組合大漲，正是濾網「錯過反彈第一段」的代價樣本，單一週不構成推翻濾網的證據。</li>
     </ul>
     <p class="muted">方法註記：MA 窗格比較只用 MA120 可計算的 26 週共同樣本（偏空頭，對濾網有利，數字不可與全樣本直接比）；分段以週數對半切、未依結果挑切點；跳空＝進場日開盤／訊號日收盤－1，放棄＝該檔部位留現金、延後＝次日開盤進場且出場日不變。樣本仍只有 38 週、單一市場週期，所有結論都是樣本內證據。</p>
+
+    <h3>迭代 5：融資／融券因子、月營收與部位控制（2026-12-19）</h3>
+    <ul>
+      <li><b>融資因子單獨用沒有鑑別力，拿來當濾網還會傷到動能。</b>全部候選股依融資餘額 5 日增減率分五等分，持有 5 日平均報酬：融資減少最多的一組 +0.08%、其餘四組 -0.36%～-1.04%，非單調；融資餘額相對 20 日均量最高的一組最差（-1.17%）。單獨以融資增減率選 Top 5，平均週報酬約 0%。更關鍵的是疊加測試：把「融資增幅前 25%」的股票從短動能 Top 5 排除，平均週報酬（跌破 MA60 空手）從 +1.97% 掉到 +0.85%、回撤 -12.5% 擴大到 -20.0%；均線多頭同樣惡化（+2.38% → +1.02%）。融資追買本來就是動能的一部分，躲開它等於躲開贏家。</li>
+      <li><b>「融券大增」看似強勢，驗證後是小基數假象。</b>融券餘額 5 日增幅 Top 5 平均週 +1.47%（全程持有），與短動能複合（+0.5×融券增幅 z）甚至衝到 +3.13%、累積 +179.6%。但這些股票融券餘額中位數只有 155 張，增幅中位數是 35 倍——小基數的百分比變化本質是噪音。要求融券餘額 ≥500 張後，單獨選股平均週轉負（-1.19%）、複合版本也跌破基準（+1.51% vs +1.97%）；且增益集中在樣本前半（複合版前半 +5.79%、後半 +0.47%）。<b>不採用。</b>融資複合（-0.5×融資增幅 z）對短動能略有幫助（+2.14% vs +1.97%）但對均線多頭變差、回撤擴大，分段也不一致，同樣不採用，避免疊參數過度配適。</li>
+      <li><b>月營收目前無法誠實回測，只能做現況描述。</b>官方 open API 只提供最新一個月的營收快照（目前為 115 年 11 月），沒有逐月 point-in-time 歷史；拿最新營收去解釋過去 38 週等於未來函數。現況橫斷面：候選池 646 檔中 553 檔有營收年增資料，中位數 +31.8%、84% 為正、66% 超過 +20%——在這種環境，年增為正幾乎不是鑑別訊號。短動能與均線多頭 Top 10 的營收年增大多為正但也有負值（如 -3.2%、-24.2%），動能選股並未自動選到營收強的股票。未來若要納入因子，必須先逐月累積快照，且訊號日只能用公告期限（次月 10 日）已過的月份。</li>
+      <li><b>部位控制沒有免費午餐：降波動就是等比例降報酬。</b>波動度倒數加權（低波動股權重高）與等權幾乎無差異（短動能 +2.08% vs +1.97%、回撤 -13.5% vs -12.5%）。波動目標縮放（目標週波動 3%～5%、上限 100% 曝險）平均曝險只有 28%～55%，回撤等比例縮小（短動能目標 5%：回撤 -6.7%），但平均週報酬也等比例縮小（+1.08%），報酬／回撤比沒有改善，&gt;10% 的週數還變少。集中到 Top 3 提高短動能平均（+2.35%）但最差週擴大到 -18.8%；Top 10 更分散卻沒有更安全（回撤 -19.2%）。結論：維持 Top 5 等權＋MA60 濾網，部位控制只適合依個人風險承受度等比例縮放，不創造期望值。</li>
+      <li><b>目前狀態與紙上追蹤：</b>12-18 指數 38,437，仍低於 MA60 約 11.2%，濾網維持空手；12-18 訊號候選清單已加入紙上追蹤（待下一個交易日進場）。12-14 與 12-16 訊號的紙上組合數字與迭代 4 相同（資料至 12-18，週末無新資料）。</li>
+    </ul>
+    <p class="muted">方法註記：融資／融券餘額來自官方盤後報表（訊號日收盤後公布、進場日開盤前可得；落後 1 日版本結論相同）。原始資料不公開，網站只發布彙總統計；因子覆蓋率約 98%（融券增幅 83%，無融券餘額者除外）。月營收為最新一月快照的描述統計，不含任何報酬宣稱。</p>
+  </section>
+
+  <section>
+    <h2>融資／融券因子與部位控制（迭代 5）</h2>
+    <p class="muted" style="font-size:15px" id="factor-meta"></p>
+    <div class="tablewrap"><table id="factor-quintiles"></table></div>
+    <div class="tablewrap" style="margin-top:12px"><table id="factor-overlay"></table></div>
+    <div class="tablewrap" style="margin-top:12px"><table id="factor-sizing"></table></div>
+    <p class="muted" style="font-size:15px" id="revenue-note"></p>
   </section>
 
   <section>
@@ -233,6 +252,23 @@ fetch("data/public/research.json").then(r=>r.json()).then(d=>{
     rb.cost.filter(r=>r.mode==="cashWhenOff").map(r=>`<tr><td>${r.strategy}</td><td>${r.costMult}x</td><td>${r.avgWeekly}</td><td>${r.winRate}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
   $("#gap-buckets").textContent="全部候選股依進場日跳空分組的 5 日平均報酬（已扣成本）："+
     rb.gapBuckets.map(b=>`${b.bucket} ${b.avgFwd}%（勝率 ${b.winRate}%，n=${b.count}）`).join("｜");
+  const fs=d.factorStudy;
+  if(fs){
+    $("#factor-meta").textContent=`因子覆蓋：融資增幅 ${fs.coverage.mgn_chg5}/${fs.totalObs} 筆候選觀察、融券增幅 ${fs.coverage.short_chg5}/${fs.totalObs}。五等分由低到高，數字為持有 5 日平均報酬%（已扣成本）。`;
+    $("#factor-quintiles").innerHTML="<thead><tr><th>因子</th><th>Q1（最低）</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Q5（最高）</th><th>單獨 Top 5 平均週%（高／低）</th></tr></thead><tbody>"+
+      fs.quintiles.map(q=>{
+        const hi=fs.standalone.find(s=>s.factor===q.factor&&s.direction==="高"&&s.mode==="all");
+        const lo=fs.standalone.find(s=>s.factor===q.factor&&s.direction==="低"&&s.mode==="all");
+        return `<tr><td>${q.label}</td>`+q.buckets.map(b=>`<td>${b.avgFwd}%（勝率 ${b.winRate}%）</td>`).join("")+`<td>${hi.avgWeekly}%／${lo.avgWeekly}%</td></tr>`;
+      }).join("")+"</tbody>";
+    $("#factor-overlay").innerHTML="<thead><tr><th>策略</th><th>融資／融券疊加方式（Top 5，跌破 MA60 空手）</th><th>平均週%</th><th>勝率%</th><th>&gt;10%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+      fs.overlay.filter(r=>r.mode==="cashWhenOff").map(r=>`<tr><td>${r.strategy}</td><td>${r.variant}</td><td>${r.avgWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+    $("#factor-sizing").innerHTML="<thead><tr><th>策略</th><th>部位控制方式（跌破 MA60 空手）</th><th>平均曝險</th><th>平均週%</th><th>勝率%</th><th>&gt;10%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th></tr></thead><tbody>"+
+      fs.sizing.map(r=>`<tr><td>${r.strategy}</td><td>${r.variant}</td><td>${Math.round(r.avgExposure*100)}%</td><td>${r.avgWeekly}</td><td>${r.winRate}</td><td>${r.weeksOver10}</td><td>${r.worstWeek}</td><td>${r.cumulative}</td><td>${r.maxDrawdown}</td></tr>`).join("")+"</tbody>";
+    const rv=fs.revenue;
+    if(rv) $("#revenue-note").textContent=`月營收現況（${rv.month}，最新一月快照，僅描述、未回測）：候選池 ${rv.universe} 檔中 ${rv.withYoY} 檔有年增資料，中位數 ${rv.medianYoY}%、${rv.sharePositive}% 為正、${rv.shareOver20}% 超過 +20%。`+
+      Object.entries(rv.candidatesYoY).map(([name,list])=>`${name} Top 10 營收年增%：`+list.map(s=>`${s.code} ${s.yoy??"—"}`).join("、")).join("｜");
+  }
   $("#topn").addEventListener("change",render);
   $("#exit-topn").addEventListener("change",renderExit);
   $("#exit-mode").addEventListener("change",renderExit);

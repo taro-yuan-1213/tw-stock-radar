@@ -42,6 +42,29 @@ and the gap-up entry filter proposed in iteration 3.
   when the gap exceeds +3/+5/+7%. Plus pooled gap buckets over all
   candidates to check the mechanism, not just the Top 5 outcome.
 
+Iteration 5 (2026-12-19): margin/short factors, monthly-revenue
+availability, and position sizing.
+- Margin/short balances come from the private raw backfill
+  (data/raw/backfill, official TWSE/TPEx reports, never committed);
+  only aggregate statistics are published. If the raw data is absent
+  (e.g. GitHub Actions), the previous factorStudy block is preserved.
+  Signal-day balances are published after that day's close, before
+  the t+1 open entry; a 1-day-lagged variant is checked too.
+- Factors: margin balance change 5/20d, short balance change 5d,
+  short/margin ratio, margin balance vs 20d average volume.
+  Pooled quintiles, standalone Top 5, overlays on the focus
+  strategies, and a minimum-short-balance sensitivity (small-base
+  percentage changes are a known artifact source).
+- Monthly revenue: only the latest month's snapshot is available
+  from the official open APIs (no point-in-time history), so no
+  honest backtest is possible; a descriptive cross-section of the
+  current candidates vs the universe is reported instead. Revenue
+  for month M is due by the 10th of M+1, so any future factor must
+  only use months whose deadline has passed at the signal date.
+- Position sizing on Top 5 (with the MA60 filter): equal weight,
+  inverse-volatility weights (20d return stdev), volatility-target
+  exposure scaling (cap 100%, rest cash), Top 3 / Top 10.
+
 Output: data/public/research.json for research.html.
 This is research tooling, not investment advice.
 """
@@ -49,7 +72,9 @@ This is research tooling, not investment advice.
 from __future__ import annotations
 
 import bisect
+import gzip
 import json
+import re
 import statistics
 from datetime import datetime, timezone
 from pathlib import Path
@@ -477,6 +502,228 @@ def main() -> None:
         "gapBuckets": gap_buckets,
     }
 
+    # --- Iteration 5: margin/short factors and position sizing ---
+    def load_margin() -> dict:
+        """code -> {date: (margin balance lots, short balance lots)}."""
+        raw = ROOT / "data" / "raw" / "backfill"
+        out: dict = {}
+        if not raw.exists():
+            return out
+
+        def integer(x):
+            try:
+                return int(str(x).replace(",", "").strip())
+            except (TypeError, ValueError):
+                return None
+
+        for folder in sorted(raw.iterdir()):
+            if not (folder.is_dir()
+                    and re.fullmatch(r"\d{4}-\d{2}-\d{2}", folder.name)):
+                continue
+            for fname, mi, si, title in (
+                    ("twse_margin.json.gz", 6, 12, "融資融券彙總"),
+                    ("tpex_margin.json.gz", 6, 14, None)):
+                path = folder / fname
+                if not path.exists():
+                    continue
+                data = json.loads(gzip.decompress(path.read_bytes()))
+                for table in data.get("tables", []):
+                    if title and title not in str(table.get("title", "")):
+                        continue
+                    for row in table.get("data", []):
+                        out.setdefault(str(row[0]).strip(), {})[folder.name] = (
+                            integer(row[mi]), integer(row[si]))
+                    break
+        return out
+
+    margin = load_margin()
+    factor_study = None
+    if margin:
+        for _, rows in by_date:
+            for r in rows:
+                h, i = r["_h"], r["_i"]
+                ms = margin.get(r["code"], {})
+
+                def bal(idx, ms=ms, h=h):
+                    return ms.get(h["dates"][idx], (None, None))
+
+                m0, s0 = bal(i)
+                m5, s5 = bal(i - 5)
+                m20, _ = bal(i - 20)
+                m1, _ = bal(i - 1)
+                m6, _ = bal(i - 6)
+                r["mgn_chg5"] = m0 / m5 - 1 if m0 is not None and m5 else None
+                r["mgn_chg20"] = (m0 / m20 - 1
+                                  if m0 is not None and m20 else None)
+                r["mgn_chg5_lag1"] = (m1 / m6 - 1
+                                      if m1 is not None and m6 else None)
+                r["short_chg5"] = s0 / s5 - 1 if s0 is not None and s5 else None
+                r["short_ratio"] = s0 / m0 if s0 is not None and m0 else None
+                r["short_bal"] = s0
+                avgvol = statistics.fmean(
+                    [x for x in h["volume"][i - 19:i + 1] if x])
+                r["mgn_to_vol"] = (m0 * 1000 / avgvol
+                                   if m0 is not None and avgvol else None)
+                rets = [h["close"][j] / h["close"][j - 1] - 1
+                        for j in range(i - 19, i + 1)
+                        if h["close"][j] and h["close"][j - 1]]
+                r["vol20"] = (statistics.pstdev(rets)
+                              if len(rets) >= 15 else None)
+
+        factors = [("mgn_chg5", "融資餘額5日增減率"),
+                   ("mgn_chg20", "融資餘額20日增減率"),
+                   ("short_chg5", "融券餘額5日增減率"),
+                   ("short_ratio", "券資比"),
+                   ("mgn_to_vol", "融資餘額／20日均量")]
+
+        def both_modes(weekly):
+            return {mode: summarize(
+                [w if mode == "all" or m else 0.0
+                 for w, m in zip(weekly, on)])
+                for mode in ("all", "cashWhenOff")}
+
+        quintiles = []
+        for key, label in factors:
+            pooled = sorted((r[key], r["fwd"]) for _, rows in by_date
+                            for r in rows if r.get(key) is not None)
+            n = len(pooled)
+            buckets = []
+            for q in range(5):
+                vals = [f for _, f in pooled[q * n // 5:(q + 1) * n // 5]]
+                buckets.append({
+                    "quintile": q + 1, "count": len(vals),
+                    "avgFwd": round(statistics.fmean(vals) * 100, 2),
+                    "winRate": round(
+                        sum(v > 0 for v in vals) / len(vals) * 100)})
+            quintiles.append({"factor": key, "label": label,
+                              "buckets": buckets})
+
+        standalone = []
+        for key, label in factors:
+            for rev, direction in ((True, "高"), (False, "低")):
+                weekly = []
+                for _, rows in by_date:
+                    cand = [r for r in rows if r.get(key) is not None]
+                    picks = sorted(cand, key=lambda r: r[key],
+                                   reverse=rev)[:5]
+                    weekly.append(statistics.fmean(p["fwd"] for p in picks))
+                for mode, stats in both_modes(weekly).items():
+                    standalone.append({"factor": key, "label": label,
+                                       "direction": direction, "mode": mode,
+                                       **stats})
+
+        # Small-base check: short % change from a tiny balance is noise.
+        short_sensitivity = []
+        for min_bal in (0, 100, 500, 1000):
+            weekly = []
+            for _, rows in by_date:
+                cand = [r for r in rows if r.get("short_chg5") is not None
+                        and (r["short_bal"] or 0) >= min_bal]
+                picks = sorted(cand, key=lambda r: r["short_chg5"],
+                               reverse=True)[:5]
+                weekly.append(statistics.fmean(p["fwd"] for p in picks))
+            for mode, stats in both_modes(weekly).items():
+                short_sensitivity.append({"minShortBal": min_bal,
+                                          "mode": mode, **stats})
+
+        def factor_z(rows, key, min_short_bal=0):
+            vals = [r[key] for r in rows if r.get(key) is not None]
+            mean = statistics.fmean(vals)
+            sd = statistics.pstdev(vals) or 1
+            return {r["code"]: ((r[key] - mean) / sd
+                                if r.get(key) is not None
+                                and (r.get("short_bal") or 0) >= min_short_bal
+                                else 0.0) for r in rows}
+
+        overlay = []
+        for name in ("短動能 ret5", "均線多頭"):
+            fn = STRATEGIES[name]
+            variants = {"基準 Top 5": [statistics.fmean(
+                p["fwd"] for p in picks[:5])
+                for picks in ranked_by_strategy[name]]}
+            weekly = []
+            for (_, rows), picks in zip(by_date, ranked_by_strategy[name]):
+                vals = sorted(r["mgn_chg5"] for r in rows
+                              if r.get("mgn_chg5") is not None)
+                thr = vals[int(len(vals) * 0.75)] if vals else 9e9
+                kept = [p for p in picks if p.get("mgn_chg5") is None
+                        or p["mgn_chg5"] <= thr][:5]
+                weekly.append(statistics.fmean(p["fwd"] for p in kept))
+            variants["排除融資增幅前25%"] = weekly
+            for label, key, weight, min_bal in (
+                    ("複合 -0.5×融資增幅z", "mgn_chg5", -0.5, 0),
+                    ("複合 -0.5×融資增幅z（落後1日）", "mgn_chg5_lag1", -0.5, 0),
+                    ("複合 +0.5×融券增幅z", "short_chg5", 0.5, 0),
+                    ("複合 +0.5×融券增幅z（餘額≥500張）",
+                     "short_chg5", 0.5, 500)):
+                weekly = []
+                for _, rows in by_date:
+                    z = zscores(rows)
+                    zm = factor_z(rows, key, min_bal)
+                    picks = sorted(
+                        rows, key=lambda r: fn(r, z) + weight * zm[r["code"]],
+                        reverse=True)[:5]
+                    weekly.append(statistics.fmean(p["fwd"] for p in picks))
+                variants[label] = weekly
+            for label, weekly in variants.items():
+                for mode, stats in both_modes(weekly).items():
+                    overlay.append({"strategy": name, "variant": label,
+                                    "mode": mode, **stats})
+
+        sizing = []
+        for name in ("短動能 ret5", "均線多頭", "動能 ret20"):
+            ranked = ranked_by_strategy[name]
+            variants = {}
+            variants["等權 Top 5"] = (
+                [statistics.fmean(p["fwd"] for p in picks[:5])
+                 for picks in ranked], 1.0)
+            weekly = []
+            for picks in ranked:
+                ps = picks[:5]
+                w = [1 / (p["vol20"] or 0.03) for p in ps]
+                total = sum(w)
+                weekly.append(sum(wi / total * p["fwd"]
+                                  for wi, p in zip(w, ps)))
+            variants["波動度倒數加權 Top 5"] = (weekly, 1.0)
+            for target in (0.03, 0.04, 0.05):
+                weekly, exposures = [], []
+                for picks in ranked:
+                    ps = picks[:5]
+                    est = (statistics.fmean(p["vol20"] or 0.03 for p in ps)
+                           * 5 ** 0.5 * 0.75)
+                    exposure = min(1.0, target / est)
+                    exposures.append(exposure)
+                    weekly.append(exposure
+                                  * statistics.fmean(p["fwd"] for p in ps))
+                variants[f"波動目標 {target:.0%}（上限100%）"] = (
+                    weekly, round(statistics.fmean(exposures), 2))
+            for topn in (3, 10):
+                variants[f"等權 Top {topn}"] = (
+                    [statistics.fmean(p["fwd"] for p in picks[:topn])
+                     for picks in ranked], 1.0)
+            for label, (weekly, avg_exposure) in variants.items():
+                sizing.append({"strategy": name, "variant": label,
+                               "avgExposure": avg_exposure,
+                               **both_modes(weekly)["cashWhenOff"]})
+
+        total_obs = sum(len(rows) for _, rows in by_date)
+        factor_study = {
+            "marginCodes": len(margin),
+            "coverage": {key: sum(1 for _, rows in by_date for r in rows
+                                  if r.get(key) is not None)
+                         for key, _ in factors},
+            "totalObs": total_obs,
+            "quintiles": quintiles,
+            "standalone": standalone,
+            "shortSensitivity": short_sensitivity,
+            "overlay": overlay,
+            "sizing": sizing,
+        }
+    elif OUT.exists():
+        # Raw margin data unavailable (e.g. CI): keep the last study.
+        factor_study = json.loads(
+            OUT.read_text(encoding="utf-8")).get("factorStudy")
+
     # Current candidates from the two most promising signals (research only).
     latest_date = ref["dates"][-1]
     rows = []
@@ -498,6 +745,33 @@ def main() -> None:
             "nearHigh": round(p["near_high"] * 100, 1),
             "volRatio": round(p["volratio"], 2), "streak": p["streak"],
         } for p in picks]
+
+    # Monthly revenue: latest-month snapshot only (no point-in-time
+    # history), so descriptive cross-section only, no backtest claim.
+    if factor_study is not None:
+        snap = {s["code"]: s for s in json.loads(
+            (ROOT / "data" / "public" / "stocks.json")
+            .read_text(encoding="utf-8"))}
+        yoy = [snap[r["code"]]["revenueYoY"] for r in rows
+               if snap.get(r["code"], {}).get("revenueYoY") is not None]
+        months = [snap[r["code"]].get("revenueMonth") for r in rows
+                  if snap.get(r["code"], {}).get("revenueMonth")]
+        factor_study["revenue"] = {
+            "month": max(set(months), key=months.count) if months else None,
+            "universe": len(rows), "withYoY": len(yoy),
+            "medianYoY": round(statistics.median(yoy), 1) if yoy else None,
+            "sharePositive": (round(sum(v > 0 for v in yoy)
+                                    / len(yoy) * 100) if yoy else None),
+            "shareOver20": (round(sum(v > 20 for v in yoy)
+                                  / len(yoy) * 100) if yoy else None),
+            "candidatesYoY": {
+                name: [{"code": p["code"], "name": p["name"],
+                        "yoy": (round(snap[p["code"]]["revenueYoY"], 1)
+                                if snap.get(p["code"], {})
+                                .get("revenueYoY") is not None else None)}
+                       for p in picks[:10]]
+                for name, picks in candidates.items()},
+        }
 
     regime["current"] = regime_series(stocks, [latest_date])[0]
 
@@ -564,6 +838,7 @@ def main() -> None:
         "exitStudy": exit_study,
         "holdingStudy": holding_study,
         "robustness": robustness,
+        "factorStudy": factor_study,
         "candidates": candidates,
         "paperTracking": cohorts,
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
