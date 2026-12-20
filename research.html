@@ -72,6 +72,23 @@
       <li><b>目前狀態與紙上追蹤：</b>12-18 指數 38,437，仍低於 MA60 約 11.2%，濾網維持空手；12-18 訊號候選清單已加入紙上追蹤（待下一個交易日進場）。12-14 與 12-16 訊號的紙上組合數字與迭代 4 相同（資料至 12-18，週末無新資料）。</li>
     </ul>
     <p class="muted">方法註記：融資／融券餘額來自官方盤後報表（訊號日收盤後公布、進場日開盤前可得；落後 1 日版本結論相同）。原始資料不公開，網站只發布彙總統計；因子覆蓋率約 98%（融券增幅 83%，無融券餘額者除外）。月營收為最新一月快照的描述統計，不含任何報酬宣稱。</p>
+
+    <h3>迭代 6：收尾整合與模擬規則對齊（2026-12-20）</h3>
+    <ul>
+      <li><b>今天不新增因子、不再調參。</b>原排程的後續優先序（融資變化、月營收、部位控制）已在迭代 5 完成，且 12-20 為週末、資料至 12-18；再挖新因子只會增加過度配適。本次把兩個正式模擬候選策略放到同一基準重述，供 12-21 最終交付直接定案：38 個換股週、指數在 MA60 之上 27 週、之下空手 11 週。</li>
+      <li><b>兩個策略不是同等風險，不能只看平均。</b>短動能 ret5 Top 5＋MA60：全樣本平均週 +1.97%（空手週計 0%）、僅持有週平均 +2.78%、勝率 56%、&gt;10% 共 4 週、&gt;20% 共 2 週、最差週 -11.2%、最大回撤 -12.5%。均線多頭 Top 5＋MA60：全樣本平均週 +2.38%、僅持有週 +3.35%、勝率 59%、&gt;10% 共 7 週、&gt;20% 共 3 週，但最差週 -21.7%、最大回撤 -32.1%。均線多頭期望與大漲週機率較高，尾部風險約為短動能的 2.5 倍；兩者分開模擬比較，不合併宣稱績效。</li>
+      <li><b>穩健性彙總維持原結論。</b>樣本前／後半平均週：短動能 +2.68%／+1.27%、均線多頭 +3.65%／+1.12%，方向一致、強度減半；成本放大 3 倍（1.755%）後仍為正（+1.14%／+1.55%）。被否證或不採用清單：突破策略（後半與雙倍成本轉負）、個股停損疊加濾網、跳空進場濾網、融資排除與融券複合、波動加權與波動目標、盤中追強勢；月營收無 point-in-time 歷史、無法誠實回測；盤中逆勢放空僅空頭小樣本正期望且有券源／軋空風險，不納入正式模擬。</li>
+      <li><b>模擬規則已與回測定義逐字對齊。</b>simulation.json 兩策略規則補明：股票池（上市櫃普通股與 ETF、收盤 ≥10 元、20 日均成交金額 ≥5,000 萬、近 61 日收盤完整）、Top 5 等權各 20%、訊號日 t 收盤選股／t+1 開盤進場／t+6 開盤出場、訊號日指數低於 MA60 整週現金、無停損停利／跳空／融資濾網、成本 0.585%，均線多頭分數明定為 z(MA20/MA60−1)＋z(收盤/MA60−1)。狀態維持 pending、尚未啟動。</li>
+      <li><b>最終交付（12-21）必須明定的三個執行細節：</b>①訊號日錨點與週一 21:00 結算對齊（訊號錨定週一則 t+6 出場落在次週二開盤；錨定週五則週一開盤進場、次週一開盤出場結算，兩者只能選一且不得事後更改）；②漲停買不到／跌停賣不掉的處理（回測假設開盤必成交，建議進場未成交留現金不遞補、出場未成交順延並註記，屬未回測的執行假設）；③股票池含 ETF 與回測一致，若改僅普通股即為未回測的新策略。未明定前，模擬不應以預設規則初始化。</li>
+      <li><b>目前狀態與紙上追蹤：</b>12-18 指數 38,437，低於 MA60 約 11.2%，濾網維持空手；紙上影子樣本數字與迭代 5 相同（12-14 訊號短動能 +13.65%、均線多頭 +6.08%，至 12-18 收盤、未結算），嚴格依濾網的正式模擬績效仍為尚未啟動、現金 0%。候選清單僅為研究觀察，不是投資建議。</li>
+    </ul>
+    <p class="muted">方法註記：整合數字由 scripts/research_backtest.py 以既有回測序列重算（consolidation 區塊），無新參數、無新資料；全樣本平均含空手週 0%，中位數因此為 0，判讀期望值請看「僅持有週」欄。樣本仍只有 38 週、單一市場週期、價格未還原權息，所有數字為樣本內證據。</p>
+  </section>
+
+  <section>
+    <h2>收尾整合：正式模擬候選策略同基準比較（迭代 6）</h2>
+    <p class="muted" style="font-size:15px" id="consolidation-meta"></p>
+    <div class="tablewrap"><table id="consolidation"></table></div>
   </section>
 
   <section>
@@ -268,6 +285,12 @@ fetch("data/public/research.json").then(r=>r.json()).then(d=>{
     const rv=fs.revenue;
     if(rv) $("#revenue-note").textContent=`月營收現況（${rv.month}，最新一月快照，僅描述、未回測）：候選池 ${rv.universe} 檔中 ${rv.withYoY} 檔有年增資料，中位數 ${rv.medianYoY}%、${rv.sharePositive}% 為正、${rv.shareOver20}% 超過 +20%。`+
       Object.entries(rv.candidatesYoY).map(([name,list])=>`${name} Top 10 營收年增%：`+list.map(s=>`${s.code} ${s.yoy??"—"}`).join("、")).join("｜");
+  }
+  const cs=d.consolidation;
+  if(cs){
+    $("#consolidation-meta").textContent=`${cs.date} ${cs.status}｜${cs.weeks} 個換股週（持有 ${cs.weeksOn} 週、空手 ${cs.weeksOff} 週）｜Top 5 等權、跌破 MA60 空手、成本 ${d.costPct}%。全樣本平均含空手週 0%。`;
+    $("#consolidation").innerHTML="<thead><tr><th>策略</th><th>全樣本平均週%</th><th>僅持有週平均%</th><th>持有週勝率%</th><th>&gt;10%週數</th><th>&gt;20%週數</th><th>最差週%</th><th>累積%</th><th>最大回撤%</th><th>前／後半平均週%</th><th>3倍成本平均週%</th></tr></thead><tbody>"+
+      cs.strategies.map(s=>`<tr><td>${s.strategy} Top ${s.topN}</td><td>${s.full.avgWeekly}</td><td>${s.investedOnly.avgWeekly}</td><td>${s.investedOnly.winRate}</td><td>${s.full.weeksOver10}</td><td>${s.full.weeksOver20}</td><td>${s.full.worstWeek}</td><td>${s.full.cumulative}</td><td>${s.full.maxDrawdown}</td><td>${s.halvesAvgWeekly.join("／")}</td><td>${s.tripleCostAvgWeekly}</td></tr>`).join("")+"</tbody>";
   }
   $("#topn").addEventListener("change",render);
   $("#exit-topn").addEventListener("change",renderExit);

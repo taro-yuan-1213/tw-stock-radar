@@ -65,6 +65,18 @@ availability, and position sizing.
   inverse-volatility weights (20d return stdev), volatility-target
   exposure scaling (cap 100%, rest cash), Top 3 / Top 10.
 
+Iteration 6 (2026-12-20): pre-final consolidation. No new factor or
+parameter search (iterations 1-5 already covered the regime filter,
+exits, day trading, robustness, margin/short, revenue availability
+and sizing; 2026-12-20 is a weekend with data through 2026-12-18).
+The consolidation block re-states the two formal-simulation
+candidate strategies on one comparable basis (full sample with the
+MA60 cash filter, invested-week-only split, sample halves, triple
+cost) so the 2026-12-21 final delivery can fix the simulation
+rules without re-deriving numbers, and lists the operational
+details the final rules must pin down (signal weekday anchor vs
+the Monday settlement, unfilled limit-up/down handling).
+
 Output: data/public/research.json for research.html.
 This is research tooling, not investment advice.
 """
@@ -825,6 +837,51 @@ def main() -> None:
                 if any(p["retPct"] is not None for p in picks) else None)
             for name, picks in cohort["strategies"].items()}
 
+    # --- Iteration 6: pre-final consolidation (no new parameters) ---
+    # One comparable table for the two formal-simulation candidates:
+    # full sample with MA60 cash filter, invested weeks only, halves,
+    # and triple cost. Cash weeks count as 0% in the full-sample row,
+    # which depresses median/win rate; the invested-only split is the
+    # honest per-trade expectancy.
+    consolidation = {
+        "date": "2026-12-20",
+        "status": "收尾整合（最終交付前）",
+        "weeks": len(by_date), "weeksOn": sum(on),
+        "weeksOff": len(on) - sum(on),
+        "strategies": [],
+        "openItemsForFinal": [
+            "訊號日錨點與週一結算對齊：回測為訊號日 t 收盤、t+1 開盤進場、"
+            "t+6 開盤出場；若訊號錨定週一，出場落在次週二開盤，與週一 "
+            "21:00 結算錯開一日。最終規則須明定錨點（例如訊號錨定週五、"
+            "週一開盤進場、次週一開盤出場結算），且不得事後更改。",
+            "漲停鎖死買不到／跌停鎖死賣不掉的處理：回測假設開盤必成交。"
+            "模擬建議明定進場未成交該檔留現金、不遞補（遞補等於用到"
+            "進場後資訊挑股）；出場未成交順延至下一個可成交開盤，"
+            "並在交易明細註記。此為執行假設、未經回測驗證。",
+            "股票池含 ETF（與回測一致）；最終規則若改為僅普通股，"
+            "等於換了未回測的股票池，須明示並視為新策略。",
+        ],
+    }
+    for name in ("短動能 ret5", "均線多頭"):
+        full = next(r for r in filtered if r["strategy"] == name
+                    and r["topN"] == 5 and r["mode"] == "cashWhenOff")
+        invested = regime["splitTop5"][name]["on"]
+        half_rows = [r for r in halves if r["strategy"] == name
+                     and r["mode"] == "cashWhenOff"]
+        triple = next(r for r in cost_study if r["strategy"] == name
+                      and r["costMult"] == 3
+                      and r["mode"] == "cashWhenOff")
+        consolidation["strategies"].append({
+            "strategy": name, "topN": 5, "mode": "cashWhenOff",
+            "full": {k: full[k] for k in (
+                "avgWeekly", "medianWeekly", "winRate", "weeksOver10",
+                "weeksOver20", "worstWeek", "cumulative",
+                "maxDrawdown")},
+            "investedOnly": invested,
+            "halvesAvgWeekly": [r["avgWeekly"] for r in half_rows],
+            "tripleCostAvgWeekly": triple["avgWeekly"],
+        })
+
     OUT.write_text(json.dumps({
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "latestDate": latest_date,
@@ -841,6 +898,7 @@ def main() -> None:
         "factorStudy": factor_study,
         "candidates": candidates,
         "paperTracking": cohorts,
+        "consolidation": consolidation,
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"weeks={len(by_date)} period={ref['dates'][rebalance[0]]}..{ref['dates'][rebalance[-1]]}")
 
