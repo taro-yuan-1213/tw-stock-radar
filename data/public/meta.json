@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-21T11:19:51.534270+00:00",
-  "latestDate": "2026-12-21",
+  "generatedAt": "2026-12-22T11:14:44.386929+00:00",
+  "latestDate": "2026-12-22",
   "firstDate": "2025-12-01",
-  "tradingDays": 256,
-  "stockCount": 2370,
+  "tradingDays": 257,
+  "stockCount": 2371,
   "source": "TWSE / TPEx official after-hours reports"
 }
