@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: daily-data-update
@@ -35,3 +37,22 @@ jobs:
             git commit -m "data: 盤後資料更新 $(TZ=Asia/Taipei date +%F)"
             git push
           fi
+
+  # bot 提交不會觸發 branch 式 Pages 部署，改由同一個 workflow 直接部署，
+  # 確保資料更新後公開站一定跟上；無新資料時也會部署，手動觸發可補發布。
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4
