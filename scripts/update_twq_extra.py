@@ -40,17 +40,17 @@ OUT = ROOT / "data" / "public" / "twq-extra.json"
 USER_AGENT = "tw-stock-radar-update/0.1 (personal research)"
 
 
-def fetch(name: str, url: str) -> bytes:
+def fetch(name: str, url: str, timeout: int = 60, attempts: int = 3) -> bytes:
     """Fetch with bounded retries; raise on 403/429 or repeated failure."""
     last = None
-    for attempt in range(3):
+    for attempt in range(attempts):
         if attempt:
             time.sleep([0, 10, 30][attempt])
         request = urllib.request.Request(
             url, headers={"Accept": "application/json",
                           "User-Agent": USER_AGENT})
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 body = response.read()
             RAW.mkdir(parents=True, exist_ok=True)
             (RAW / f"{name}.gz").write_bytes(gzip.compress(body, compresslevel=6))
@@ -184,7 +184,8 @@ def day_trading(day: date) -> dict:
 
 
 def tdcc_dispersion() -> dict:
-    body = fetch("tdcc_1_5", "https://opendata.tdcc.com.tw/getOD.ashx?id=1-5")
+    body = fetch("tdcc_1_5", "https://opendata.tdcc.com.tw/getOD.ashx?id=1-5",
+                 timeout=120, attempts=2)
     rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
     if not rows:
         raise RuntimeError("TDCC empty")

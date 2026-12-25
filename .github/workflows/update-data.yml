@@ -34,6 +34,7 @@ jobs:
         run: python3 scripts/update_daily.py
       - name: TWQ 第二階段資料（失敗不擋更新與部署）
         continue-on-error: true
+        timeout-minutes: 12
         run: python3 scripts/update_twq_extra.py
       - name: 提交更新
         run: |
