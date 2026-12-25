@@ -32,6 +32,9 @@ jobs:
           python-version: "3.12"
       - name: 抓取並正規化最新交易日
         run: python3 scripts/update_daily.py
+      - name: TWQ 第二階段資料（失敗不擋更新與部署）
+        continue-on-error: true
+        run: python3 scripts/update_twq_extra.py
       - name: 提交更新
         run: |
           git config user.name "github-actions[bot]"

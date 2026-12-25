@@ -168,19 +168,19 @@ const cls=v=>v>0?"up":v<0?"down":"";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function getJSON(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw new Error(path+" HTTP "+r.status);return r.json();}
 
-let META=null,STOCKS=[],MARKET=null,RESEARCH=null,SIM=null,EVENTS=null,currentHistory=null,currentStock=null;
+let META=null,STOCKS=[],MARKET=null,RESEARCH=null,SIM=null,EVENTS=null,EXTRA=null,currentHistory=null,currentStock=null;
 
 const CATS=[
  {name:"個股日行情",freq:"每日",src:"TWSE／TPEx 官方盤後報表",key:"stocks"},
  {name:"三大法人買賣超",freq:"每日",src:"TWSE T86／TPEx 法人報表",key:"stocks"},
  {name:"融資融券",freq:"每日",src:"TWSE／TPEx 融資融券報表",key:"stocks"},
- {name:"外資持股",freq:"每日",src:"待驗證官方來源",key:null,phase:"第二階段"},
- {name:"借券／借券賣出餘額",freq:"每日",src:"待驗證官方來源",key:null,phase:"第二階段"},
- {name:"當沖資料",freq:"T+2",src:"待驗證（目前僅盤中研究彙總）",key:null,phase:"第二階段"},
- {name:"集保股權分散",freq:"每週",src:"TDCC（待接入）",key:null,phase:"第二階段"},
+ {name:"外資持股",freq:"每日",src:"TWSE MI_QFIIS／TPEx 僑外資持股排行",key:"extra:foreignHolding"},
+ {name:"借券／借券賣出餘額",freq:"每日",src:"TWSE TWT93U／TPEx 信用額度總量管制餘額表",key:"extra:sbl"},
+ {name:"當沖資料",freq:"每日",src:"TWSE TWTB4U（上市個股）／TPEx 當沖統計（市場彙總）",key:"extra:dayTrading"},
+ {name:"集保股權分散",freq:"每週",src:"TDCC 集保戶股權分散表",key:"extra:tdcc"},
  {name:"加權指數",freq:"每日",src:"TWSE 官方指數報表",key:"market"},
- {name:"台指期",freq:"每日",src:"TAIFEX（待接入）",key:null,phase:"第二階段"},
- {name:"台指期貨未平倉",freq:"每日",src:"TAIFEX 三大法人（待接入）",key:null,phase:"第二階段"},
+ {name:"台指期",freq:"每日",src:"TAIFEX OpenAPI 期貨每日行情",key:"extra:txFutures"},
+ {name:"台指期貨未平倉",freq:"每日",src:"TAIFEX OpenAPI 三大法人未平倉",key:"extra:futuresOI"},
  {name:"月營收",freq:"每月",src:"TWSE／TPEx 月營收快照（歷史序列第三階段）",key:"revenue"},
  {name:"季財報",freq:"每季",src:"MOPS（待接入）",key:null,phase:"第三階段"},
  {name:"上市融資餘額",freq:"每日",src:"由融資融券彙總（上市）",key:"marginSum"},
@@ -194,12 +194,15 @@ function catInfo(c){
   if(c.key==="stocks")return{date:d,count:fmt0(STOCKS.length)+" 檔",status:"正常",ok:true,note:""};
   if(c.key==="market")return{date:d,count:fmt0(MARKET?.taiex?.length)+" 日",status:"正常",ok:true,note:""};
   if(c.key==="revenue"){const m=STOCKS.find(s=>s.revenueMonth)?.revenueMonth;return{date:m?String(m):d,count:fmt0(STOCKS.filter(s=>s.revenue!=null).length)+" 檔",status:"正常",ok:true,note:"最新快照，歷史序列待補"};}
+  if(c.key.startsWith("extra:")){const e=EXTRA?.categories?.[c.key.slice(6)];
+    if(!e||e.status==="未接")return{date:"—",count:"—",status:"未接",ok:false,note:e?.error||"twq-extra.json 未載入"};
+    return{date:e.latestDate,count:fmt0(e.count)+(c.key==="extra:txFutures"?" 個合約":c.key==="extra:futuresOI"?" 類法人":" 檔"),status:e.status,ok:true,note:e.note||""};}
   if(c.key==="marginSum"){const sum=STOCKS.filter(s=>s.market==="TWSE").reduce((a,s)=>a+(s.marginBalance||0),0);return{date:d,count:fmt0(sum)+" 張",status:"正常",ok:true,note:"上市融資餘額彙總"};}
   return{date:d,count:"—",status:"正常",ok:true,note:""};
 }
 
 function renderOverview(){
-  const okCount=CATS.filter(c=>c.key).length,pending=CATS.length-okCount;
+  const okCount=CATS.filter(c=>catInfo(c).ok).length,pending=CATS.length-okCount;
   $("#kpis").innerHTML=`
    <div class="card"><div class="label">資料更新至</div><div class="big">${esc(META.latestDate)}</div><div class="note">${esc(META.firstDate)} 起・${fmt0(META.tradingDays)} 個交易日・${fmt0(META.stockCount)} 檔</div></div>
    <div class="card g"><div class="label">資料集正常</div><div class="big">${okCount}/15</div><div class="note">已接類別 ${okCount} 個</div></div>
@@ -226,7 +229,7 @@ function renderOverview(){
 function renderHealth(){
   $("#healthTable").innerHTML="<tr><th>類別</th><th>來源</th><th>最新日期</th><th>預期頻率</th><th>筆數</th><th>狀態</th><th>待補說明</th></tr>"+
    CATS.map(c=>{const i=catInfo(c);return`<tr><td>${esc(c.name)}</td><td style="text-align:left">${esc(c.src)}</td><td>${esc(i.date)}</td><td>${esc(c.freq)}</td><td>${esc(i.count)}</td><td><span class="badge ${i.ok?"ok":"off"}">${i.status}</span></td><td style="text-align:left">${esc(i.note||"—")}</td></tr>`;}).join("");
-  const pend=CATS.filter(c=>!c.key);
+  const pend=CATS.filter(c=>!catInfo(c).ok);
   $("#pendingList").innerHTML=`<div class="notice">共 ${pend.length} 個類別未接：${pend.map(c=>esc(c.name)+"（"+esc(c.phase)+"）").join("、")}。每類別接入前先驗證官方來源、日期格式與授權，再 backfill 與每日更新。</div>`;
 }
 
@@ -236,6 +239,18 @@ function searchStocks(){
   const hits=STOCKS.filter(s=>String(s.code).toLowerCase().includes(q)||String(s.name).toLowerCase().includes(q)).slice(0,30);
   box.innerHTML=hits.length?hits.map(s=>`<button data-code="${esc(s.code)}">${esc(s.code)} ${esc(s.name)}</button>`).join(""):'<span class="muted">查無符合的股票。</span>';
   box.querySelectorAll("button").forEach(b=>b.onclick=()=>loadStock(b.dataset.code));
+}
+
+function extraStock(code){
+  const g=k=>EXTRA?.categories?.[k]?.stocks?.[code];
+  const fh=g("foreignHolding"),sb=g("sbl"),dt=g("dayTrading"),td=g("tdcc");
+  if(!fh&&!sb&&!dt&&!td)return"無第二階段資料（twq-extra.json 未載入或該檔不在名單）";
+  const parts=[];
+  if(fh)parts.push(`外資持股比 <b>${fmt(fh.ratio)}%</b>（${fmt0((fh.shares||0)/1000)} 張）`);
+  if(sb)parts.push(`借券賣出餘額 <b>${fmt0((sb.balance||0)/1000)} 張</b>`);
+  if(dt)parts.push(`當沖量 <b>${fmt0((dt.volume||0)/1000)} 張</b>（買進 ${fmt((dt.buyValue||0)/1e8,1)} 億）`);
+  if(td)parts.push(`集保股東 <b>${fmt0(td.holders)} 人</b>・千張大戶 <b>${fmt(td.bigHolderPct)}%</b>`);
+  return parts.join("<br>");
 }
 
 async function loadStock(code){
@@ -252,6 +267,7 @@ async function loadStock(code){
       <div class="card"><div class="label">三大法人（張）</div><div class="catmeta">外資 <b class="${cls(s.foreign)}">${fmt0((s.foreign||0)/1000)}</b>・投信 <b class="${cls(s.trust)}">${fmt0((s.trust||0)/1000)}</b><br>自營 <b class="${cls(s.dealer)}">${fmt0((s.dealer||0)/1000)}</b>・合計 <b class="${cls(s.total)}">${fmt0((s.total||0)/1000)}</b><br>連續 ${fmt0(s.instiStreak)} 日・5日合計 ${fmt0((s.insti5||0)/1000)} 張</div></div>
       <div class="card"><div class="label">融資融券（張）</div><div class="catmeta">融資餘額 <b>${fmt0(s.marginBalance)}</b>（${s.marginChange>0?"+":""}${fmt0(s.marginChange)}）<br>融券餘額 <b>${fmt0(s.shortBalance)}</b></div></div>
       <div class="card"><div class="label">估值／月營收</div><div class="catmeta">PE <b>${fmt(s.pe,1)}</b>・PB <b>${fmt(s.pb)}</b>・殖利率 <b>${fmt(s.yield)}%</b><br>月營收 ${esc(s.revenueMonth??"—")}：<b>${s.revenue==null?"—":fmt(s.revenue/1e5,1)+" 億"}</b>・YoY <b class="${cls(s.revenueYoY)}">${pct(s.revenueYoY,1)}</b>・MoM <b class="${cls(s.revenueMoM)}">${pct(s.revenueMoM,1)}</b></div></div>
+      <div class="card"><div class="label">外資持股／借券／當沖／集保</div><div class="catmeta">${extraStock(s.code)}</div></div>
      </div>
      <div class="toolbar"><button class="btn" id="csvBtn">匯出近 60 日 CSV</button><span class="muted">成交量與法人合計單位：張</span></div>
      <div class="tablewrap"><table><tr><th>日期</th><th>開盤</th><th>最高</th><th>最低</th><th>收盤</th><th>成交量（張）</th><th>法人合計（張）</th></tr>${rows.join("")}</table></div>`;
@@ -323,6 +339,7 @@ setInterval(()=>{$("#clock").textContent=new Date().toLocaleString("zh-TW",{hour
     [META,STOCKS,MARKET,RESEARCH,SIM,EVENTS]=await Promise.all([
       getJSON("data/public/meta.json"),getJSON("data/public/stocks.json"),getJSON("data/public/market.json"),
       getJSON("data/public/research.json"),getJSON("data/public/simulation.json"),getJSON("data/public/events.json")]);
+    EXTRA=await getJSON("data/public/twq-extra.json").catch(()=>null);
     $("#sysStatus").textContent="● 系統就緒";
     $("#dataAsOf").textContent="資料更新至 "+META.latestDate;
     renderOverview();renderHealth();renderBacktest();renderLog();
