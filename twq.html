@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TWQ 台股量化資料與回測系統</title>
+<meta name="description" content="TWQ 第一階段：台股盤後資料監控、資料健康、查詢中心與策略回測。研究用途，非投資建議。">
+<style>
+:root{--bg:#04101e;--panel:#071a2e;--panel2:#0a2138;--line:#12314f;--text:#d7e6f5;--muted:#7d97b0;--accent:#22d3ee;--green:#34d399;--red:#f87171;--amber:#fbbf24;--violet:#a78bfa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px}
+a{color:var(--accent);text-decoration:none}
+.layout{display:flex;min-height:100vh}
+aside{width:210px;flex:0 0 210px;background:#051527;border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{font-size:26px;font-weight:800;letter-spacing:1px;color:#fff}.logo small{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:2px;margin:2px 0 18px}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--text);padding:11px 12px;font-size:15px;cursor:pointer;border-radius:0 8px 8px 0}
+nav button:hover{background:var(--panel2)}nav button.active{background:#0b2c4d;border-left-color:var(--accent);color:#fff}
+nav .soon{color:var(--muted);font-size:11px;margin-left:6px}
+main{flex:1;padding:20px 26px 60px;min-width:0;max-width:1500px;margin:0 auto;width:100%}
+h1{font-size:26px;margin:4px 0 4px;color:#fff}h2{font-size:19px;margin:26px 0 12px;color:#fff}h3{margin:0 0 8px;font-size:16px}
+.sub{color:var(--muted);margin:0 0 16px}
+.statusbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:13px}
+.pill.ok{color:var(--green);border-color:#14532d}
+button.btn{background:#0b2c4d;color:#fff;border:1px solid var(--accent);border-radius:8px;padding:8px 16px;cursor:pointer;font-size:14px}
+button.btn:hover{background:#0e3a63}
+.grid{display:grid;gap:14px}.kpis{grid-template-columns:repeat(4,1fr)}.quick{grid-template-columns:repeat(4,1fr)}.cats{grid-template-columns:repeat(4,1fr)}
+.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;padding:16px}
+.card.g{border-top-color:var(--green)}.card.a{border-top-color:var(--amber)}.card.v{border-top-color:var(--violet)}.card.off{opacity:.62;border-top-color:#475569}
+.card .label{color:var(--muted);font-size:13px}.card .big{font-size:30px;font-weight:800;color:#fff;margin:6px 0 2px}.card .note{color:var(--muted);font-size:12px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid}
+.badge.ok{color:var(--green);border-color:#14532d}.badge.off{color:var(--amber);border-color:#713f12}.badge.warn{color:var(--amber);border-color:#713f12}
+.cathead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.catmeta{color:var(--muted);font-size:13px;line-height:1.9;margin-top:8px}.catmeta b{color:var(--text);font-weight:600}
+.market{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.up{color:var(--red)}.down{color:var(--green)} /* 台股慣例：紅漲綠跌 */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #0d2742}
+th{color:var(--muted);font-weight:600;background:#081c31;text-align:right}
+td:first-child,th:first-child{text-align:left}
+tr:hover td{background:#0a2138}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+input,select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 12px;font-size:15px}
+input[type=search]{flex:1;min-width:220px}
+.results{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.results button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 12px;cursor:pointer}
+.results button:hover{border-color:var(--accent)}
+.err{background:#2a0f14;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:14px;margin:14px 0}
+.notice{background:#1c1607;border:1px solid #713f12;color:#fde68a;border-radius:10px;padding:14px;margin:14px 0;line-height:1.7}
+.muted{color:var(--muted);line-height:1.8}
+section.module{display:none}section.module.active{display:block}
+details{margin-top:10px}summary{cursor:pointer;color:var(--accent)}
+footer{color:var(--muted);font-size:13px;margin-top:40px;line-height:1.8;border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:1000px){.kpis,.quick,.cats{grid-template-columns:repeat(2,1fr)}.market{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){
+ .layout{flex-direction:column}
+ aside{width:100%;flex:none;height:auto;position:static;padding:12px}
+ nav{display:flex;overflow-x:auto;gap:4px;padding-bottom:4px}
+ nav button{white-space:nowrap;width:auto;border-left:0;border-bottom:3px solid transparent;border-radius:8px}
+ nav button.active{border-bottom-color:var(--accent)}
+ main{padding:16px 14px 50px}.kpis,.quick,.cats,.market{grid-template-columns:1fr 1fr}
+ .card .big{font-size:23px}h1{font-size:21px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="logo">TWQ<small>TAIWAN QUANT</small></div>
+  <nav id="nav">
+    <button data-m="overview" class="active">總覽</button>
+    <button data-m="update">資料更新<span class="soon">第二階段</span></button>
+    <button data-m="health">資料健康</button>
+    <button data-m="query">查詢中心</button>
+    <button data-m="backtest">策略回測</button>
+    <button data-m="manage">資料管理<span class="soon">第二階段</span></button>
+    <button data-m="backup">備份／還原<span class="soon">第二階段</span></button>
+    <button data-m="log">日誌</button>
+    <button data-m="settings">系統設定<span class="soon">第二階段</span></button>
+  </nav>
+  <p class="muted" style="font-size:12px;margin-top:20px"><a href="index.html">← 台股盤後雷達</a><br><a href="research.html">選股策略研究 →</a></p>
+</aside>
+<main>
+  <h1>TWQ 台股量化資料與回測系統</h1>
+  <p class="sub">資料狀態・健康檢查・查詢中心・策略回測（第一階段）</p>
+  <div class="statusbar">
+    <span class="pill ok" id="sysStatus">● 載入中…</span>
+    <span class="pill" id="dataAsOf">資料更新至 —</span>
+    <span class="pill" id="clock"></span>
+    <button class="btn" id="refresh">↻ 重新整理</button>
+  </div>
+  <div id="globalErr"></div>
+
+  <!-- 總覽 -->
+  <section class="module active" id="m-overview">
+    <div class="grid kpis" id="kpis"></div>
+    <h2>快速操作</h2>
+    <div class="grid quick">
+      <div class="card"><h3>更新最新資料</h3><p class="note">盤後資料由排程自動更新；手動觸發於第二階段開放。</p><button class="btn" data-goto="log">查看更新紀錄</button></div>
+      <div class="card g"><h3>資料健康檢查</h3><p class="note">15 類別狀態、最新日期與待補清單。</p><button class="btn" data-goto="health">執行健檢</button></div>
+      <div class="card a"><h3>資料查詢</h3><p class="note">個股日行情、法人、融資融券、月營收。</p><button class="btn" data-goto="query">進入查詢</button></div>
+      <div class="card v"><h3>策略回測</h3><p class="note">回測結果與正式模擬組合明細。</p><button class="btn" data-goto="backtest">進入回測</button></div>
+    </div>
+    <h2>市場概況｜最近交易日</h2>
+    <div class="market" id="marketCards"></div>
+    <h2>資料監控｜15 個資料類別</h2>
+    <div class="grid cats" id="catCards"></div>
+  </section>
+
+  <!-- 資料健康 -->
+  <section class="module" id="m-health">
+    <h2>資料健康</h2>
+    <p class="muted">已接類別顯示實際最新日期與筆數；未接類別誠實標示，不以假資料充數。</p>
+    <div class="tablewrap"><table id="healthTable"></table></div>
+    <h2>待補清單</h2>
+    <div id="pendingList"></div>
+  </section>
+
+  <!-- 查詢中心 -->
+  <section class="module" id="m-query">
+    <h2>查詢中心</h2>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="輸入股票代號或名稱，例如 2330、台積電">
+      <button class="btn" id="qBtn">搜尋</button>
+    </div>
+    <div class="results" id="qResults"></div>
+    <div id="stockDetail"></div>
+  </section>
+
+  <!-- 策略回測 -->
+  <section class="module" id="m-backtest">
+    <h2>策略回測</h2>
+    <div class="notice">研究用途，非投資建議。回測扣除來回成本，原始未還原權息價格；紙上追蹤為忽略大盤濾網的影子樣本，與正式模擬績效分開標示，不可混為一談。</div>
+    <p class="muted" id="btMeta"></p>
+    <div class="toolbar">
+      <select id="btStrategy"><option value="">全部策略</option></select>
+      <select id="btTopN"><option value="">全部 Top N</option><option>1</option><option>3</option><option>5</option><option>10</option></select>
+    </div>
+    <div class="tablewrap"><table id="btTable"></table></div>
+    <h2>正式模擬組合（紙上）</h2>
+    <p class="muted" id="simMeta"></p>
+    <div class="grid" id="simCards" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
+  </section>
+
+  <!-- 日誌 -->
+  <section class="module" id="m-log">
+    <h2>日誌</h2>
+    <div class="tablewrap"><table id="logTable"></table></div>
+    <p class="muted">盤後資料於每個交易日收盤後由自動排程抓取 TWSE／TPEx 官方報表、正規化後發布；抓取失敗時保留最後可用版本。原始資料私有保存，不公開。</p>
+  </section>
+
+  <!-- 第二階段模組 -->
+  <section class="module" id="m-update"><h2>資料更新</h2><div class="notice">第二階段開放。目前盤後資料由排程自動更新，狀態見「日誌」與「資料健康」。</div></section>
+  <section class="module" id="m-manage"><h2>資料管理</h2><div class="notice">第二階段開放。各類別筆數與起訖日目前見「資料健康」。</div></section>
+  <section class="module" id="m-backup"><h2>備份／還原</h2><div class="notice">第二階段開放。</div></section>
+  <section class="module" id="m-settings"><h2>系統設定</h2><div class="notice">第二階段開放。</div></section>
+
+  <footer>研究用途，非投資建議，不提供即時報價、買賣建議或目標價。資料來源：TWSE／TPEx 官方盤後報表，原始價格未還原權息。未接類別將於後續階段逐項驗證官方來源後接入。</footer>
+</main>
+</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const fmt=(v,d=2)=>v==null||isNaN(v)?"—":Number(v).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt0=v=>v==null||isNaN(v)?"—":Number(v).toLocaleString("zh-TW",{maximumFractionDigits:0});
+const pct=(v,d=2)=>v==null||isNaN(v)?"—":(v>0?"+":"")+fmt(v,d)+"%";
+const cls=v=>v>0?"up":v<0?"down":"";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function getJSON(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw new Error(path+" HTTP "+r.status);return r.json();}
+
+let META=null,STOCKS=[],MARKET=null,RESEARCH=null,SIM=null,EVENTS=null,currentHistory=null,currentStock=null;
+
+const CATS=[
+ {name:"個股日行情",freq:"每日",src:"TWSE／TPEx 官方盤後報表",key:"stocks"},
+ {name:"三大法人買賣超",freq:"每日",src:"TWSE T86／TPEx 法人報表",key:"stocks"},
+ {name:"融資融券",freq:"每日",src:"TWSE／TPEx 融資融券報表",key:"stocks"},
+ {name:"外資持股",freq:"每日",src:"待驗證官方來源",key:null,phase:"第二階段"},
+ {name:"借券／借券賣出餘額",freq:"每日",src:"待驗證官方來源",key:null,phase:"第二階段"},
+ {name:"當沖資料",freq:"T+2",src:"待驗證（目前僅盤中研究彙總）",key:null,phase:"第二階段"},
+ {name:"集保股權分散",freq:"每週",src:"TDCC（待接入）",key:null,phase:"第二階段"},
+ {name:"加權指數",freq:"每日",src:"TWSE 官方指數報表",key:"market"},
+ {name:"台指期",freq:"每日",src:"TAIFEX（待接入）",key:null,phase:"第二階段"},
+ {name:"台指期貨未平倉",freq:"每日",src:"TAIFEX 三大法人（待接入）",key:null,phase:"第二階段"},
+ {name:"月營收",freq:"每月",src:"TWSE／TPEx 月營收快照（歷史序列第三階段）",key:"revenue"},
+ {name:"季財報",freq:"每季",src:"MOPS（待接入）",key:null,phase:"第三階段"},
+ {name:"上市融資餘額",freq:"每日",src:"由融資融券彙總（上市）",key:"marginSum"},
+ {name:"期貨 1 分 K",freq:"每日",src:"TAIFEX 歷史檔（量大，待評估）",key:null,phase:"第四階段"},
+ {name:"加權指數 5 秒",freq:"5 秒",src:"即時來源授權待驗證",key:null,phase:"第四階段"}
+];
+
+function catInfo(c){
+  if(!c.key)return{date:"—",count:"—",status:"未接",ok:false,note:c.phase+"接入"};
+  const d=META?META.latestDate:"—";
+  if(c.key==="stocks")return{date:d,count:fmt0(STOCKS.length)+" 檔",status:"正常",ok:true,note:""};
+  if(c.key==="market")return{date:d,count:fmt0(MARKET?.taiex?.length)+" 日",status:"正常",ok:true,note:""};
+  if(c.key==="revenue"){const m=STOCKS.find(s=>s.revenueMonth)?.revenueMonth;return{date:m?String(m):d,count:fmt0(STOCKS.filter(s=>s.revenue!=null).length)+" 檔",status:"正常",ok:true,note:"最新快照，歷史序列待補"};}
+  if(c.key==="marginSum"){const sum=STOCKS.filter(s=>s.market==="TWSE").reduce((a,s)=>a+(s.marginBalance||0),0);return{date:d,count:fmt0(sum)+" 張",status:"正常",ok:true,note:"上市融資餘額彙總"};}
+  return{date:d,count:"—",status:"正常",ok:true,note:""};
+}
+
+function renderOverview(){
+  const okCount=CATS.filter(c=>c.key).length,pending=CATS.length-okCount;
+  $("#kpis").innerHTML=`
+   <div class="card"><div class="label">資料更新至</div><div class="big">${esc(META.latestDate)}</div><div class="note">${esc(META.firstDate)} 起・${fmt0(META.tradingDays)} 個交易日・${fmt0(META.stockCount)} 檔</div></div>
+   <div class="card g"><div class="label">資料集正常</div><div class="big">${okCount}/15</div><div class="note">已接類別 ${okCount} 個</div></div>
+   <div class="card a"><div class="label">待補資料</div><div class="big">${pending}</div><div class="note">未接類別，見資料健康</div></div>
+   <div class="card v"><div class="label">回測</div><div class="big">${RESEARCH?fmt0(RESEARCH.weeks)+" 週":"—"}</div><div class="note">${RESEARCH?fmt0(RESEARCH.results?.length)+" 組策略結果・成本 "+fmt(RESEARCH.costPct,3)+"%":""}</div></div>`;
+  const t=MARKET?.taiex||[],last=t[t.length-1],prev=t[t.length-2];
+  if(last){
+    const ma60=t.slice(-60).reduce((a,x)=>a+x.close,0)/Math.min(60,t.length);
+    const d20=t.length>20?(last.close/t[t.length-21].close-1)*100:null;
+    const pts=prev?last.close-prev.close:null;
+    const totalValue=STOCKS.reduce((a,s)=>a+(s.value||0),0);
+    $("#marketCards").innerHTML=`
+     <div class="card"><div class="label">加權指數 ${esc(last.date)}</div><div class="big">${fmt(last.close)}</div><div class="note">最近交易日收盤</div></div>
+     <div class="card"><div class="label">漲跌點</div><div class="big ${cls(pts)}">${pts==null?"—":(pts>0?"▲ +":"▼ ")+fmt(Math.abs(pts))}</div><div class="note">與前一交易日比較</div></div>
+     <div class="card"><div class="label">漲跌幅</div><div class="big ${cls(last.changePct)}">${pct(last.changePct)}</div><div class="note">單日</div></div>
+     <div class="card"><div class="label">距 MA60／近 20 日</div><div class="big ${cls(last.close-ma60)}">${pct((last.close/ma60-1)*100,1)}</div><div class="note">MA60 ${fmt(ma60)}・近20日 ${pct(d20,1)}・濾網${last.close>=ma60?"進場":"空手"}</div></div>
+     <div class="card"><div class="label">上市櫃成交金額</div><div class="big">${fmt(totalValue/1e8,0)} 億</div><div class="note">個股成交金額合計</div></div>`;
+  }
+  $("#catCards").innerHTML=CATS.map(c=>{const i=catInfo(c);return`
+   <div class="card ${i.ok?"g":"off"}"><div class="cathead"><b>${esc(c.name)}</b><span class="badge ${i.ok?"ok":"off"}">${i.status}</span></div>
+   <div class="catmeta">最新日期 <b>${esc(i.date)}</b><br>頻率 <b>${esc(c.freq)}</b>・筆數 <b>${esc(i.count)}</b>${i.note?`<br>${esc(i.note)}`:""}</div></div>`;}).join("");
+}
+
+function renderHealth(){
+  $("#healthTable").innerHTML="<tr><th>類別</th><th>來源</th><th>最新日期</th><th>預期頻率</th><th>筆數</th><th>狀態</th><th>待補說明</th></tr>"+
+   CATS.map(c=>{const i=catInfo(c);return`<tr><td>${esc(c.name)}</td><td style="text-align:left">${esc(c.src)}</td><td>${esc(i.date)}</td><td>${esc(c.freq)}</td><td>${esc(i.count)}</td><td><span class="badge ${i.ok?"ok":"off"}">${i.status}</span></td><td style="text-align:left">${esc(i.note||"—")}</td></tr>`;}).join("");
+  const pend=CATS.filter(c=>!c.key);
+  $("#pendingList").innerHTML=`<div class="notice">共 ${pend.length} 個類別未接：${pend.map(c=>esc(c.name)+"（"+esc(c.phase)+"）").join("、")}。每類別接入前先驗證官方來源、日期格式與授權，再 backfill 與每日更新。</div>`;
+}
+
+function searchStocks(){
+  const q=$("#q").value.trim().toLowerCase();const box=$("#qResults");
+  if(!q){box.innerHTML="";return;}
+  const hits=STOCKS.filter(s=>String(s.code).toLowerCase().includes(q)||String(s.name).toLowerCase().includes(q)).slice(0,30);
+  box.innerHTML=hits.length?hits.map(s=>`<button data-code="${esc(s.code)}">${esc(s.code)} ${esc(s.name)}</button>`).join(""):'<span class="muted">查無符合的股票。</span>';
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>loadStock(b.dataset.code));
+}
+
+async function loadStock(code){
+  const s=STOCKS.find(x=>String(x.code)===String(code));currentStock=s;
+  const box=$("#stockDetail");box.innerHTML='<p class="muted">載入中…</p>';
+  try{
+    const h=await getJSON("data/public/history/"+encodeURIComponent(code)+".json");currentHistory=h;
+    const n=h.dates.length,rows=[];
+    for(let i=n-1;i>=Math.max(0,n-60);i--)rows.push(`<tr><td>${esc(h.dates[i])}</td><td>${fmt(h.open[i])}</td><td>${fmt(h.high[i])}</td><td>${fmt(h.low[i])}</td><td>${fmt(h.close[i])}</td><td>${fmt0((h.volume[i]||0)/1000)}</td><td class="${cls(h.total[i])}">${fmt0((h.total[i]||0)/1000)}</td></tr>`);
+    box.innerHTML=`
+     <h3 style="margin-top:18px">${esc(s.code)} ${esc(s.name)}（${esc(s.market)}${s.industry?"・"+esc(s.industry):""}）</h3>
+     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+      <div class="card"><div class="label">收盤／漲跌幅</div><div class="big">${fmt(s.close)}</div><div class="note ${cls(s.changePct)}">${pct(s.changePct)}・成交 ${fmt((s.value||0)/1e8,1)} 億・量比 ${fmt(s.volRatio)}</div></div>
+      <div class="card"><div class="label">三大法人（張）</div><div class="catmeta">外資 <b class="${cls(s.foreign)}">${fmt0((s.foreign||0)/1000)}</b>・投信 <b class="${cls(s.trust)}">${fmt0((s.trust||0)/1000)}</b><br>自營 <b class="${cls(s.dealer)}">${fmt0((s.dealer||0)/1000)}</b>・合計 <b class="${cls(s.total)}">${fmt0((s.total||0)/1000)}</b><br>連續 ${fmt0(s.instiStreak)} 日・5日合計 ${fmt0((s.insti5||0)/1000)} 張</div></div>
+      <div class="card"><div class="label">融資融券（張）</div><div class="catmeta">融資餘額 <b>${fmt0(s.marginBalance)}</b>（${s.marginChange>0?"+":""}${fmt0(s.marginChange)}）<br>融券餘額 <b>${fmt0(s.shortBalance)}</b></div></div>
+      <div class="card"><div class="label">估值／月營收</div><div class="catmeta">PE <b>${fmt(s.pe,1)}</b>・PB <b>${fmt(s.pb)}</b>・殖利率 <b>${fmt(s.yield)}%</b><br>月營收 ${esc(s.revenueMonth??"—")}：<b>${s.revenue==null?"—":fmt(s.revenue/1e5,1)+" 億"}</b>・YoY <b class="${cls(s.revenueYoY)}">${pct(s.revenueYoY,1)}</b>・MoM <b class="${cls(s.revenueMoM)}">${pct(s.revenueMoM,1)}</b></div></div>
+     </div>
+     <div class="toolbar"><button class="btn" id="csvBtn">匯出近 60 日 CSV</button><span class="muted">成交量與法人合計單位：張</span></div>
+     <div class="tablewrap"><table><tr><th>日期</th><th>開盤</th><th>最高</th><th>最低</th><th>收盤</th><th>成交量（張）</th><th>法人合計（張）</th></tr>${rows.join("")}</table></div>`;
+    $("#csvBtn").onclick=exportCSV;
+  }catch(e){box.innerHTML=`<div class="err">個股歷史載入失敗：${esc(e.message)}。不顯示推測資料。</div>`;}
+}
+
+function exportCSV(){
+  if(!currentHistory||!currentStock)return;const h=currentHistory,n=h.dates.length;
+  let csv="﻿日期,開盤,最高,最低,收盤,成交量(股),成交金額,外資(股),投信(股),自營商(股),法人合計(股)\n";
+  for(let i=Math.max(0,n-60);i<n;i++)csv+=[h.dates[i],h.open[i],h.high[i],h.low[i],h.close[i],h.volume[i],h.value[i],h.foreign[i],h.trust[i],h.dealer[i],h.total[i]].join(",")+"\n";
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=currentStock.code+"_"+currentStock.name+"_60d.csv";a.click();URL.revokeObjectURL(a.href);
+}
+
+function renderBacktest(){
+  if(RESEARCH){
+    $("#btMeta").textContent=`回測期間 ${RESEARCH.period?.[0]??"—"} 至 ${RESEARCH.period?.[1]??"—"}，共 ${RESEARCH.weeks} 週，來回成本 ${fmt(RESEARCH.costPct,3)}%。平均候選 ${fmt0(RESEARCH.avgCandidates)} 檔。`;
+    const names=[...new Set(RESEARCH.results.map(r=>r.strategy))];
+    $("#btStrategy").innerHTML='<option value="">全部策略</option>'+names.map(n=>`<option>${esc(n)}</option>`).join("");
+    const draw=()=>{
+      const sf=$("#btStrategy").value,nf=$("#btTopN").value;
+      const rows=RESEARCH.results.filter(r=>(!sf||r.strategy===sf)&&(!nf||String(r.topN)===nf));
+      $("#btTable").innerHTML="<tr><th>策略</th><th>Top N</th><th>平均週報酬</th><th>中位數</th><th>勝率</th><th>&gt;10% 週</th><th>&gt;20% 週</th><th>最差週</th><th>累積</th><th>最大回撤</th></tr>"+
+       rows.map(r=>`<tr><td>${esc(r.strategy)}</td><td>${r.topN}</td><td class="${cls(r.avgWeekly)}">${pct(r.avgWeekly)}</td><td class="${cls(r.medianWeekly)}">${pct(r.medianWeekly)}</td><td>${fmt(r.winRate,0)}%</td><td>${r.weeksOver10}</td><td>${r.weeksOver20}</td><td class="down">${pct(r.worstWeek,1)}</td><td class="${cls(r.cumulative)}">${pct(r.cumulative,1)}</td><td class="down">${pct(r.maxDrawdown,1)}</td></tr>`).join("");
+    };
+    $("#btStrategy").onchange=draw;$("#btTopN").onchange=draw;draw();
+  }
+  if(SIM){
+    $("#simMeta").textContent=`啟動 ${SIM.startDate}，每策略假設資金 NT$${fmt0(SIM.initialCapital)}、起始淨值 ${SIM.initialNav}、成本 ${fmt(SIM.costPct,3)}%。紙上模擬，不進行實際交易。`;
+    $("#simCards").innerHTML=SIM.strategies.map(st=>{
+      const trades=(st.trades||[]).map(t=>`<tr><td>${esc(t.signalDate??"—")}</td><td>${esc(t.code)} ${esc(t.name??"")}</td><td>${esc(t.entryDate??"—")} @ ${fmt(t.entry)}</td><td>${esc(t.exitDate??"持有中")} ${t.exit!=null?"@ "+fmt(t.exit):""}</td><td class="${cls(t.retPct)}">${pct(t.retPct)}</td><td style="text-align:left;white-space:normal">${esc(t.reason??"")}${t.exitReason?"<br>出場："+esc(t.exitReason):""}</td></tr>`).join("");
+      return`<div class="card"><h3>${esc(st.name)}</h3>
+       <div class="catmeta">淨值 <b>${fmt(st.nav)}</b>・總報酬 <b class="${cls(st.totalReturnPct)}">${pct(st.totalReturnPct)}</b>・最大回撤 <b>${pct(st.maxDrawdownPct)}</b><br>
+       勝率 <b>${st.winRatePct==null?"—":fmt(st.winRatePct,0)+"%"}</b>・運行 <b>${fmt0(st.weeks)} 週</b>・部位 <b>${esc(typeof st.position==="string"?st.position:JSON.stringify(st.position??"現金"))}</b></div>
+       <p class="note" style="line-height:1.7">${esc(st.rule??"")}</p>
+       <details><summary>逐筆交易明細（${(st.trades||[]).length} 筆）</summary>
+       ${trades?`<div class="tablewrap" style="margin-top:10px"><table><tr><th>訊號日</th><th>股票</th><th>進場</th><th>出場</th><th>報酬</th><th>理由</th></tr>${trades}</table></div>`:'<p class="muted">尚無交易紀錄（濾網空手期間持有現金）。</p>'}
+       </details></div>`;}).join("");
+  }
+}
+
+function renderLog(){
+  const ev=EVENTS?Object.entries(EVENTS).map(([k,v])=>k+" "+(Array.isArray(v)?v.length+" 筆":"")).join("、"):"—";
+  $("#logTable").innerHTML="<tr><th>項目</th><th style='text-align:left'>內容</th></tr>"+
+   [["最新資料產生時間",META.generatedAt],["資料期間",META.firstDate+" 至 "+META.latestDate+"（"+META.tradingDays+" 個交易日）"],
+    ["股票檔數",fmt0(META.stockCount)+" 檔"],["資料來源",META.source],["事件資料",ev],
+    ["更新方式","每個交易日盤後自動抓取官方報表並發布；失敗保留最後可用版本"],
+    ["回測資料",RESEARCH?("期間 "+RESEARCH.period?.join(" 至 ")+"，"+RESEARCH.weeks+" 週"):"—"],
+    ["正式模擬",SIM?("啟動 "+SIM.startDate+"，"+SIM.strategies.length+" 個策略"):"—"]]
+   .map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:left;white-space:normal">${esc(v)}</td></tr>`).join("");
+}
+
+function goto(m){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.m===m));
+  document.querySelectorAll("section.module").forEach(s=>s.classList.toggle("active",s.id==="m-"+m));
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>goto(b.dataset.m));
+document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>goto(b.dataset.goto));
+$("#qBtn").onclick=searchStocks;
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter")searchStocks();});
+$("#q").addEventListener("input",searchStocks);
+$("#refresh").onclick=()=>location.reload();
+setInterval(()=>{$("#clock").textContent=new Date().toLocaleString("zh-TW",{hour12:false});},1000);
+
+(async()=>{
+  try{
+    [META,STOCKS,MARKET,RESEARCH,SIM,EVENTS]=await Promise.all([
+      getJSON("data/public/meta.json"),getJSON("data/public/stocks.json"),getJSON("data/public/market.json"),
+      getJSON("data/public/research.json"),getJSON("data/public/simulation.json"),getJSON("data/public/events.json")]);
+    $("#sysStatus").textContent="● 系統就緒";
+    $("#dataAsOf").textContent="資料更新至 "+META.latestDate;
+    renderOverview();renderHealth();renderBacktest();renderLog();
+  }catch(e){
+    $("#sysStatus").textContent="● 資料載入失敗";$("#sysStatus").classList.remove("ok");
+    $("#globalErr").innerHTML=`<div class="err">資料載入失敗：${esc(e.message)}。請稍後重新整理；本站不以推測數字充數。</div>`;
+  }
+})();
+</script>
+</body>
+</html>
