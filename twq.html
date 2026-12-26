@@ -168,7 +168,7 @@ const cls=v=>v>0?"up":v<0?"down":"";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function getJSON(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw new Error(path+" HTTP "+r.status);return r.json();}
 
-let META=null,STOCKS=[],MARKET=null,RESEARCH=null,SIM=null,EVENTS=null,EXTRA=null,currentHistory=null,currentStock=null;
+let META=null,STOCKS=[],MARKET=null,RESEARCH=null,SIM=null,EVENTS=null,EXTRA=null,FUND=null,currentHistory=null,currentStock=null;
 
 const CATS=[
  {name:"個股日行情",freq:"每日",src:"TWSE／TPEx 官方盤後報表",key:"stocks"},
@@ -181,8 +181,8 @@ const CATS=[
  {name:"加權指數",freq:"每日",src:"TWSE 官方指數報表",key:"market"},
  {name:"台指期",freq:"每日",src:"TAIFEX OpenAPI 期貨每日行情",key:"extra:txFutures"},
  {name:"台指期貨未平倉",freq:"每日",src:"TAIFEX OpenAPI 三大法人未平倉",key:"extra:futuresOI"},
- {name:"月營收",freq:"每月",src:"TWSE／TPEx 月營收快照（歷史序列第三階段）",key:"revenue"},
- {name:"季財報",freq:"每季",src:"MOPS（待接入）",key:null,phase:"第三階段"},
+ {name:"月營收",freq:"每月",src:"MOPS 月營收彙總（近 24 個月歷史）",key:"fund:monthlyRevenue"},
+ {name:"季財報",freq:"每季",src:"TWSE／TPEx OpenAPI 損益表＋資產負債表",key:"fund:quarterlyFinancials"},
  {name:"上市融資餘額",freq:"每日",src:"由融資融券彙總（上市）",key:"marginSum"},
  {name:"期貨 1 分 K",freq:"每日",src:"TAIFEX 歷史檔（量大，待評估）",key:null,phase:"第四階段"},
  {name:"加權指數 5 秒",freq:"5 秒",src:"即時來源授權待驗證",key:null,phase:"第四階段"}
@@ -193,7 +193,11 @@ function catInfo(c){
   const d=META?META.latestDate:"—";
   if(c.key==="stocks")return{date:d,count:fmt0(STOCKS.length)+" 檔",status:"正常",ok:true,note:""};
   if(c.key==="market")return{date:d,count:fmt0(MARKET?.taiex?.length)+" 日",status:"正常",ok:true,note:""};
-  if(c.key==="revenue"){const m=STOCKS.find(s=>s.revenueMonth)?.revenueMonth;return{date:m?String(m):d,count:fmt0(STOCKS.filter(s=>s.revenue!=null).length)+" 檔",status:"正常",ok:true,note:"最新快照，歷史序列待補"};}
+  if(c.key.startsWith("fund:")){const e=FUND?.[c.key.slice(5)];
+    if(!e||e.status==="未接")return{date:"—",count:"—",status:"未接",ok:false,note:e?.error||"twq-fundamentals.json 未載入"};
+    const isRev=c.key==="fund:monthlyRevenue";
+    return{date:isRev?e.latestMonth:e.quarter,count:fmt0(e.count)+" 檔",status:e.status,ok:true,
+      note:isRev?("歷史 "+(e.months?.length??"—")+" 個月（"+(e.months?.[0]??"")+" 起）；次月10日前公告"):"Q1-Q3 為年初累計數"};}
   if(c.key.startsWith("extra:")){const e=EXTRA?.categories?.[c.key.slice(6)];
     if(!e||e.status==="未接")return{date:"—",count:"—",status:"未接",ok:false,note:e?.error||"twq-extra.json 未載入"};
     return{date:e.latestDate,count:fmt0(e.count)+(c.key==="extra:txFutures"?" 個合約":c.key==="extra:futuresOI"?" 類法人":" 檔"),status:e.status,ok:true,note:e.note||""};}
@@ -253,6 +257,33 @@ function extraStock(code){
   return parts.join("<br>");
 }
 
+function fundStock(code){
+  const mr=FUND?.monthlyRevenue,qf=FUND?.quarterlyFinancials;
+  const rev=mr?.stocks?.[code],fin=qf?.stocks?.[code];
+  if(!rev&&!fin)return{revCard:"無基本面資料（twq-fundamentals.json 未載入或該檔不在名單）",finCard:"—"};
+  let revCard="無月營收歷史";
+  if(rev&&mr.months){
+    const idx=mr.months.map((m,i)=>i).filter(i=>rev.rev[i]!=null).slice(-12);
+    const max=Math.max(...idx.map(i=>rev.rev[i]),1);
+    revCard=idx.map(i=>`<div style="display:flex;align-items:center;gap:6px;font-size:12px">
+      <span style="width:52px">${esc(mr.months[i].slice(2))}</span>
+      <span style="flex:1;background:#123;height:10px;border-radius:2px"><span style="display:block;height:10px;border-radius:2px;background:#2a7;width:${Math.max(2,rev.rev[i]/max*100)}%"></span></span>
+      <span style="width:86px;text-align:right">${fmt(rev.rev[i]/1e5,1)} 億</span>
+      <span style="width:64px;text-align:right" class="${cls(rev.yoy[i])}">${pct(rev.yoy[i],1)}</span></div>`).join("")
+      +`<div class="note">近 12 月營收（億）與 YoY；當月營收於次月 10 日前公告</div>`;
+  }
+  let finCard="無季財報資料";
+  if(fin){
+    const yi=v=>v==null?"—":fmt(v/1e5,1)+" 億";
+    const debtRatio=(fin.totalLiabilities!=null&&fin.totalAssets)?fin.totalLiabilities/fin.totalAssets*100:null;
+    finCard=`<b>${esc(qf.quarter)}</b>（年初累計）<br>營收 <b>${yi(fin.revenue)}</b>・毛利 <b>${yi(fin.grossProfit)}</b><br>
+     營業利益 <b class="${cls(fin.operatingIncome)}">${yi(fin.operatingIncome)}</b>・稅後淨利 <b class="${cls(fin.netIncome)}">${yi(fin.netIncome)}</b><br>
+     EPS <b class="${cls(fin.eps)}">${fin.eps==null?"—":fmt(fin.eps)+" 元"}</b>・每股淨值 <b>${fin.bookValuePerShare==null?"—":fmt(fin.bookValuePerShare)+" 元"}</b><br>
+     總資產 <b>${yi(fin.totalAssets)}</b>・總負債 <b>${yi(fin.totalLiabilities)}</b>・負債比 <b>${debtRatio==null?"—":fmt(debtRatio,1)+"%"}</b>`;
+  }
+  return{revCard,finCard};
+}
+
 async function loadStock(code){
   const s=STOCKS.find(x=>String(x.code)===String(code));currentStock=s;
   const box=$("#stockDetail");box.innerHTML='<p class="muted">載入中…</p>';
@@ -268,6 +299,8 @@ async function loadStock(code){
       <div class="card"><div class="label">融資融券（張）</div><div class="catmeta">融資餘額 <b>${fmt0(s.marginBalance)}</b>（${s.marginChange>0?"+":""}${fmt0(s.marginChange)}）<br>融券餘額 <b>${fmt0(s.shortBalance)}</b></div></div>
       <div class="card"><div class="label">估值／月營收</div><div class="catmeta">PE <b>${fmt(s.pe,1)}</b>・PB <b>${fmt(s.pb)}</b>・殖利率 <b>${fmt(s.yield)}%</b><br>月營收 ${esc(s.revenueMonth??"—")}：<b>${s.revenue==null?"—":fmt(s.revenue/1e5,1)+" 億"}</b>・YoY <b class="${cls(s.revenueYoY)}">${pct(s.revenueYoY,1)}</b>・MoM <b class="${cls(s.revenueMoM)}">${pct(s.revenueMoM,1)}</b></div></div>
       <div class="card"><div class="label">外資持股／借券／當沖／集保</div><div class="catmeta">${extraStock(s.code)}</div></div>
+      <div class="card"><div class="label">月營收趨勢（近 12 月）</div><div class="catmeta">${fundStock(s.code).revCard}</div></div>
+      <div class="card"><div class="label">季財報</div><div class="catmeta">${fundStock(s.code).finCard}</div></div>
      </div>
      <div class="toolbar"><button class="btn" id="csvBtn">匯出近 60 日 CSV</button><span class="muted">成交量與法人合計單位：張</span></div>
      <div class="tablewrap"><table><tr><th>日期</th><th>開盤</th><th>最高</th><th>最低</th><th>收盤</th><th>成交量（張）</th><th>法人合計（張）</th></tr>${rows.join("")}</table></div>`;
@@ -340,6 +373,7 @@ setInterval(()=>{$("#clock").textContent=new Date().toLocaleString("zh-TW",{hour
       getJSON("data/public/meta.json"),getJSON("data/public/stocks.json"),getJSON("data/public/market.json"),
       getJSON("data/public/research.json"),getJSON("data/public/simulation.json"),getJSON("data/public/events.json")]);
     EXTRA=await getJSON("data/public/twq-extra.json").catch(()=>null);
+    FUND=await getJSON("data/public/twq-fundamentals.json").catch(()=>null);
     $("#sysStatus").textContent="● 系統就緒";
     $("#dataAsOf").textContent="資料更新至 "+META.latestDate;
     renderOverview();renderHealth();renderBacktest();renderLog();

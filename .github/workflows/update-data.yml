@@ -36,6 +36,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: python3 scripts/update_twq_extra.py
+      - name: TWQ 第三階段基本面（月營收歷史＋季財報，失敗不擋更新）
+        continue-on-error: true
+        timeout-minutes: 12
+        run: python3 scripts/update_twq_fundamentals.py
       - name: 提交更新
         run: |
           git config user.name "github-actions[bot]"
