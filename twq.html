@@ -82,7 +82,7 @@ footer{color:var(--muted);font-size:13px;margin-top:40px;line-height:1.8;border-
 </aside>
 <main>
   <h1>TWQ 台股量化資料與回測系統</h1>
-  <p class="sub">資料狀態・健康檢查・查詢中心・策略回測（第一階段）</p>
+  <p class="sub">資料狀態・健康檢查・查詢中心・策略回測</p>
   <div class="statusbar">
     <span class="pill ok" id="sysStatus">● 載入中…</span>
     <span class="pill" id="dataAsOf">資料更新至 —</span>
@@ -105,6 +105,9 @@ footer{color:var(--muted);font-size:13px;margin-top:40px;line-height:1.8;border-
     <div class="market" id="marketCards"></div>
     <h2>資料監控｜15 個資料類別</h2>
     <div class="grid cats" id="catCards"></div>
+    <h2>台指期 1 分 K｜近日走勢（盤後合成）</h2>
+    <div class="card"><canvas id="txChart" width="1100" height="260" style="width:100%;height:auto"></canvas>
+    <p class="note" id="txChartNote">載入中…</p></div>
   </section>
 
   <!-- 資料健康 -->
@@ -155,7 +158,7 @@ footer{color:var(--muted);font-size:13px;margin-top:40px;line-height:1.8;border-
   <section class="module" id="m-backup"><h2>備份／還原</h2><div class="notice">第二階段開放。</div></section>
   <section class="module" id="m-settings"><h2>系統設定</h2><div class="notice">第二階段開放。</div></section>
 
-  <footer>研究用途，非投資建議，不提供即時報價、買賣建議或目標價。資料來源：TWSE／TPEx 官方盤後報表，原始價格未還原權息。未接類別將於後續階段逐項驗證官方來源後接入。</footer>
+  <footer>研究用途，非投資建議，不提供即時報價、買賣建議或目標價。資料來源：TWSE／TPEx 官方盤後報表，原始價格未還原權息。期貨 1 分 K 資料來源：臺灣期貨交易所「每日期貨每筆成交資料」（政府資料開放平臺），依政府資料開放授權條款第1版使用；加權指數 5 秒為盤後委託成交統計（無指數值、非即時）。</footer>
 </main>
 </div>
 <script>
@@ -168,7 +171,7 @@ const cls=v=>v>0?"up":v<0?"down":"";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function getJSON(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw new Error(path+" HTTP "+r.status);return r.json();}
 
-let META=null,STOCKS=[],MARKET=null,RESEARCH=null,SIM=null,EVENTS=null,EXTRA=null,FUND=null,currentHistory=null,currentStock=null;
+let META=null,STOCKS=[],MARKET=null,RESEARCH=null,SIM=null,EVENTS=null,EXTRA=null,FUND=null,INTRADAY=null,currentHistory=null,currentStock=null;
 
 const CATS=[
  {name:"個股日行情",freq:"每日",src:"TWSE／TPEx 官方盤後報表",key:"stocks"},
@@ -184,8 +187,8 @@ const CATS=[
  {name:"月營收",freq:"每月",src:"MOPS 月營收彙總（近 24 個月歷史）",key:"fund:monthlyRevenue"},
  {name:"季財報",freq:"每季",src:"TWSE／TPEx OpenAPI 損益表＋資產負債表",key:"fund:quarterlyFinancials"},
  {name:"上市融資餘額",freq:"每日",src:"由融資融券彙總（上市）",key:"marginSum"},
- {name:"期貨 1 分 K",freq:"每日",src:"TAIFEX 歷史檔（量大，待評估）",key:null,phase:"第四階段"},
- {name:"加權指數 5 秒",freq:"5 秒",src:"即時來源授權待驗證",key:null,phase:"第四階段"}
+ {name:"期貨 1 分 K",freq:"每日盤後",src:"TAIFEX 逐筆成交（OGDL）合成 TX/MTX/TMF 近月",key:"intra:futures1m"},
+ {name:"加權指數 5 秒（盤後統計）",freq:"每日盤後",src:"TWSE OpenAPI MI_5MINS 委託成交統計（無指數值）",key:"intra:index5s"}
 ];
 
 function catInfo(c){
@@ -201,6 +204,11 @@ function catInfo(c){
   if(c.key.startsWith("extra:")){const e=EXTRA?.categories?.[c.key.slice(6)];
     if(!e||e.status==="未接")return{date:"—",count:"—",status:"未接",ok:false,note:e?.error||"twq-extra.json 未載入"};
     return{date:e.latestDate,count:fmt0(e.count)+(c.key==="extra:txFutures"?" 個合約":c.key==="extra:futuresOI"?" 類法人":" 檔"),status:e.status,ok:true,note:e.note||""};}
+  if(c.key.startsWith("intra:")){const e=INTRADAY?.[c.key.slice(6)];
+    if(!e||e.status==="未接"||!e.days?.length)return{date:"—",count:"—",status:"未接",ok:false,note:e?.error||"twq-intraday.json 未載入"};
+    const isFut=c.key==="intra:futures1m";
+    return{date:e.latestDate,count:fmt0(isFut?e.totalBars:e.totalRawPoints)+(isFut?" 根":" 點"),status:e.status,ok:true,
+      note:"累積 "+fmt0(e.dayCount)+" 日（"+esc(e.accumulationStart)+" 起，不回補）"+(isFut?"・夜盤跨午夜分段":"・原始5秒點降採樣1分鐘儲存")}; }
   if(c.key==="marginSum"){const sum=STOCKS.filter(s=>s.market==="TWSE").reduce((a,s)=>a+(s.marginBalance||0),0);return{date:d,count:fmt0(sum)+" 張",status:"正常",ok:true,note:"上市融資餘額彙總"};}
   return{date:d,count:"—",status:"正常",ok:true,note:""};
 }
@@ -234,7 +242,8 @@ function renderHealth(){
   $("#healthTable").innerHTML="<tr><th>類別</th><th>來源</th><th>最新日期</th><th>預期頻率</th><th>筆數</th><th>狀態</th><th>待補說明</th></tr>"+
    CATS.map(c=>{const i=catInfo(c);return`<tr><td>${esc(c.name)}</td><td style="text-align:left">${esc(c.src)}</td><td>${esc(i.date)}</td><td>${esc(c.freq)}</td><td>${esc(i.count)}</td><td><span class="badge ${i.ok?"ok":"off"}">${i.status}</span></td><td style="text-align:left">${esc(i.note||"—")}</td></tr>`;}).join("");
   const pend=CATS.filter(c=>!catInfo(c).ok);
-  $("#pendingList").innerHTML=`<div class="notice">共 ${pend.length} 個類別未接：${pend.map(c=>esc(c.name)+"（"+esc(c.phase)+"）").join("、")}。每類別接入前先驗證官方來源、日期格式與授權，再 backfill 與每日更新。</div>`;
+  $("#pendingList").innerHTML=pend.length?`<div class="notice">共 ${pend.length} 個類別未接：${pend.map(c=>esc(c.name)+"（"+esc(c.phase)+"）").join("、")}。每類別接入前先驗證官方來源、日期格式與授權，再 backfill 與每日更新。</div>`
+   :`<div class="notice">15 個類別全部已接。期貨 1 分 K 與盤後 5 秒統計自 2026-12-26 起逐日累積（官方免費來源僅提供最新一日，不回補歷史）；期貨逐筆資料來源：臺灣期貨交易所，依政府資料開放授權條款第1版使用。</div>`;
 }
 
 function searchStocks(){
@@ -316,6 +325,21 @@ function exportCSV(){
   a.download=currentStock.code+"_"+currentStock.name+"_60d.csv";a.click();URL.revokeObjectURL(a.href);
 }
 
+function renderTxChart(){
+  const note=$("#txChartNote"),cv=$("#txChart");if(!cv)return;
+  const days=INTRADAY?.futures1m?.days||[];
+  const bars=days.slice(-3).flatMap(d=>(d.products?.TX?.bars||[]).map(b=>({date:d.date,b})));
+  if(!bars.length){note.textContent="尚無台指期 1 分 K 資料（twq-intraday.json 未載入）。";return;}
+  const closes=bars.map(x=>x.b[5]),lo=Math.min(...closes),hi=Math.max(...closes),pad=(hi-lo)*0.08||1;
+  const ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);ctx.strokeStyle="#2a7";ctx.lineWidth=1.6;ctx.beginPath();
+  closes.forEach((v,i)=>{const x=i/(closes.length-1||1)*(W-16)+8,y=H-14-(v-lo+pad)/(hi-lo+2*pad)*(H-28);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+  ctx.stroke();
+  const sess={A:"夜盤凌晨",D:"日盤",N:"夜盤晚間"};
+  const first=bars[0],last=bars[bars.length-1];
+  note.textContent=`TX 近月 ${days[days.length-1].products.TX.contract}・${first.date} ${sess[first.b[0]]} ${first.b[1].slice(0,2)}:${first.b[1].slice(2)} 至 ${last.date} ${sess[last.b[0]]} ${last.b[1].slice(0,2)}:${last.b[1].slice(2)}・${fmt0(bars.length)} 根・收 ${fmt(last.b[5],0)}。累積 ${fmt0(INTRADAY.futures1m.dayCount)} 日（${INTRADAY.futures1m.accumulationStart} 起，不回補）。資料來源：臺灣期貨交易所，依政府資料開放授權條款第1版。`;
+}
+
 function renderBacktest(){
   if(RESEARCH){
     $("#btMeta").textContent=`回測期間 ${RESEARCH.period?.[0]??"—"} 至 ${RESEARCH.period?.[1]??"—"}，共 ${RESEARCH.weeks} 週，來回成本 ${fmt(RESEARCH.costPct,3)}%。平均候選 ${fmt0(RESEARCH.avgCandidates)} 檔。`;
@@ -374,9 +398,10 @@ setInterval(()=>{$("#clock").textContent=new Date().toLocaleString("zh-TW",{hour
       getJSON("data/public/research.json"),getJSON("data/public/simulation.json"),getJSON("data/public/events.json")]);
     EXTRA=await getJSON("data/public/twq-extra.json").catch(()=>null);
     FUND=await getJSON("data/public/twq-fundamentals.json").catch(()=>null);
+    INTRADAY=await getJSON("data/public/twq-intraday.json").catch(()=>null);
     $("#sysStatus").textContent="● 系統就緒";
     $("#dataAsOf").textContent="資料更新至 "+META.latestDate;
-    renderOverview();renderHealth();renderBacktest();renderLog();
+    renderOverview();renderHealth();renderBacktest();renderLog();renderTxChart();
   }catch(e){
     $("#sysStatus").textContent="● 資料載入失敗";$("#sysStatus").classList.remove("ok");
     $("#globalErr").innerHTML=`<div class="err">資料載入失敗：${esc(e.message)}。請稍後重新整理；本站不以推測數字充數。</div>`;

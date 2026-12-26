@@ -40,6 +40,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: python3 scripts/update_twq_fundamentals.py
+      - name: TWQ 第四階段盤後高頻彙總（期貨1分K＋5秒統計，失敗不擋更新）
+        continue-on-error: true
+        timeout-minutes: 12
+        run: python3 scripts/update_twq_intraday.py
       - name: 提交更新
         run: |
           git config user.name "github-actions[bot]"
